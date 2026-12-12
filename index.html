@@ -34,7 +34,6 @@
             font-weight: bold;
             font-size: 1.1rem;
         }
-        /* 自訂地圖標記樣式 */
         .custom-pin-wrapper {
             background: transparent;
             border: none;
@@ -86,7 +85,7 @@
         <section class="bg-slate-900 border-4 border-blue-400 rounded-3xl p-5 shadow-2xl space-y-4">
             <div>
                 <button onclick="getGPSLocation(false)" id="gpsBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white text-xl sm:text-2xl font-black py-4 px-4 rounded-2xl shadow-xl border-4 border-blue-300 flex items-center justify-center gap-2 whitespace-nowrap transition-transform active:scale-95">
-                    📡 更新目前 GPS 位置
+                    📡 開啟 GPS 並取得目前位置
                 </button>
                 <div id="gpsStatus" class="mt-3 text-lg sm:text-xl text-amber-300 font-bold bg-slate-950 p-4 rounded-xl border-2 border-slate-800 text-center">
                     ⏳ 正在自動取得 GPS 定位...
@@ -109,7 +108,7 @@
             </select>
         </div>
 
-        <!-- 目標距離顯示 (精簡化、單行最大化、置中對齊) -->
+        <!-- 目標距離顯示 -->
         <div class="bg-emerald-100 text-emerald-950 rounded-2xl p-4 shadow-xl border-4 border-emerald-500 text-center space-y-1">
             <div id="targetDistance" class="text-2xl sm:text-4xl font-black text-emerald-800 tracking-wider whitespace-nowrap overflow-hidden text-ellipsis">
                 距離目標：-- 公里
@@ -119,12 +118,12 @@
             </div>
         </div>
 
-        <!-- 巨大化地圖顯示區域 (高佔比 72vh) -->
+        <!-- 巨大化地圖顯示區域 (72vh) -->
         <div class="w-full h-[72vh] rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-700 z-0 relative">
             <div id="map" class="w-full h-full"></div>
         </div>
 
-        <!-- 出發導航綠色按鈕 (無目標時自動攔截提示) -->
+        <!-- 出發導航綠色按鈕 -->
         <div>
             <a id="navGoBtn" href="#" onclick="handleNavClick(event)" target="_blank" rel="noopener noreferrer" class="btn-touch w-full bg-emerald-600 hover:bg-emerald-500 text-white text-lg sm:text-2xl font-black py-4 px-4 rounded-2xl shadow-xl border-4 border-emerald-300 flex items-center justify-center gap-2 text-center whitespace-nowrap transition-transform active:scale-95">
                 🚗 出發導航 (開啟 Google 地圖)
@@ -251,18 +250,17 @@
         let pendingDeleteIndex = null;
         let pendingEditIndex = null;
         let map = null;
-        let myMarker = null;       // 我的定位標記 (藍色圓點)
-        let targetMarker = null;   // 目標駐點標記 (紅色地標)
-        let routeLine = null;      // 兩點間虛線連線
+        let myMarker = null;
+        let targetMarker = null;
+        let routeLine = null;
 
         window.onload = function() {
             initMap();
             loadData();
-            // 開啟頁面時靜默嘗試定位一次（失敗不跳錯誤視窗打擾）
             getGPSLocation(true);
         };
 
-        window.addEventListener('resize', () => {
+        window.addEventListener('resize', function() {
             if (map) {
                 map.invalidateSize();
             }
@@ -342,8 +340,8 @@
             }
         }
 
-        // preserveIndex 可指定要維持在哪一筆索引，避免刪除或修改後視角亂跳
-        function updateDropdownAndMap(preferredIndex = null) {
+        function updateDropdownAndMap(preferredIndex) {
+            if (preferredIndex === undefined) preferredIndex = null;
             const selectEl = document.getElementById('locationSelect');
             const countBadge = document.getElementById('recordCountBadge');
             const navBtn = document.getElementById('navGoBtn');
@@ -353,7 +351,7 @@
                 : (selectEl.value !== "" ? parseInt(selectEl.value, 10) : 0);
 
             selectEl.innerHTML = '';
-            countBadge.innerText = `共 ${allRecords.length} 筆`;
+            countBadge.innerText = '共 ' + allRecords.length + ' 筆';
 
             if (allRecords.length === 0) {
                 const option = document.createElement('option');
@@ -365,17 +363,16 @@
                 navBtn.href = "#";
                 navBtn.classList.add('opacity-60');
 
-                // 清空目標標記與連線，但保留「我的定位」標記
-                updateMapMarkers(null, null, "");
+                updateMapMarkers(null, null, "", "");
                 return;
             }
 
             navBtn.classList.remove('opacity-60');
 
-            allRecords.forEach((item, index) => {
+            allRecords.forEach(function(item, index) {
                 const option = document.createElement('option');
                 const isLatest = (index === 0) ? "【最新】" : "";
-                option.text = `📍 ${isLatest} ${item.desc} (${item.time})`;
+                option.text = "📍 " + isLatest + " " + item.desc + " (" + item.time + ")";
                 option.value = index;
                 selectEl.add(option);
             });
@@ -394,34 +391,31 @@
             }
         }
 
-        // 同時在地圖上顯示「我的定位(藍圓)」、「選取駐點(紅標)」與「距離虛線」
-        function updateMapMarkers(targetLat, targetLng, targetDesc, targetTime = "") {
+        function updateMapMarkers(targetLat, targetLng, targetDesc, targetTime) {
+            if (targetTime === undefined) targetTime = "";
             if (myMarker) { map.removeLayer(myMarker); myMarker = null; }
             if (targetMarker) { map.removeLayer(targetMarker); targetMarker = null; }
             if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
 
             let groupLayers = [];
 
-            // 1. 加上我的定位標記 (藍色圓點)
             if (currentLat !== null && currentLng !== null) {
                 myMarker = L.marker([currentLat, currentLng], { icon: createMyIcon() })
                     .addTo(map)
-                    .bindPopup(`🔵 您的目前位置<br><span style="font-size:0.9rem;color:#334155;">(${currentLat.toFixed(4)}, ${currentLng.toFixed(4)})</span>`);
+                    .bindPopup('🔵 您的目前位置<br><span style="font-size:0.9rem;color:#334155;">(' + currentLat.toFixed(4) + ', ' + currentLng.toFixed(4) + ')</span>');
                 groupLayers.push([currentLat, currentLng]);
             }
 
-            // 2. 加入選取的打卡駐點標記 (紅色地標)
             if (targetLat !== null && targetLng !== null) {
                 const safeDesc = escapeHtml(targetDesc);
-                const timeLine = targetTime ? `<br><span style="font-size:0.9rem;color:#475569;">🕒 ${escapeHtml(targetTime)}</span>` : "";
+                const timeLine = targetTime ? '<br><span style="font-size:0.9rem;color:#475569;">🕒 ' + escapeHtml(targetTime) + '</span>' : "";
                 targetMarker = L.marker([targetLat, targetLng], { icon: createTargetIcon() })
                     .addTo(map)
-                    .bindPopup(`🔴 目標駐點：${safeDesc}${timeLine}`)
+                    .bindPopup('🔴 目標駐點：' + safeDesc + timeLine)
                     .openPopup();
                 groupLayers.push([targetLat, targetLng]);
             }
 
-            // 3. 若兩點皆存在，繪製高對比虛線連線
             if (currentLat !== null && currentLng !== null && targetLat !== null && targetLng !== null) {
                 routeLine = L.polyline(
                     [[currentLat, currentLng], [targetLat, targetLng]],
@@ -429,7 +423,6 @@
                 ).addTo(map);
             }
 
-            // 4. 自動調整地圖視野
             map.invalidateSize();
             if (groupLayers.length > 1) {
                 const bounds = L.latLngBounds(groupLayers);
@@ -449,19 +442,17 @@
             const lat = selected.lat;
             const lng = selected.lng;
 
-            // 更新導航連結
-            document.getElementById('navGoBtn').href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+            document.getElementById('navGoBtn').href = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
 
-            // 更新距離與地圖雙標記
             updateDistanceDisplay(lat, lng);
             updateMapMarkers(lat, lng, selected.desc, selected.time);
         }
 
         function formatDistanceText(distKm) {
             if (distKm < 1) {
-                return `${Math.round(distKm * 1000)} 公尺`;
+                return Math.round(distKm * 1000) + ' 公尺';
             }
-            return `${distKm.toFixed(2)} 公里`;
+            return distKm.toFixed(2) + ' 公里';
         }
 
         function updateDistanceDisplay(targetLat, targetLng) {
@@ -469,14 +460,15 @@
             if (currentLat !== null && currentLng !== null) {
                 const dist = calculateDistance(currentLat, currentLng, targetLat, targetLng);
                 if (dist !== null) {
-                    distSpan.innerText = `距離目標：${formatDistanceText(dist)}`;
+                    distSpan.innerText = '距離目標：' + formatDistanceText(dist);
                 }
             } else {
                 distSpan.innerText = "距離目標：尚未取得 GPS 定位";
             }
         }
 
-        function getGPSLocation(isSilent = false) {
+        function getGPSLocation(isSilent) {
+            if (isSilent === undefined) isSilent = false;
             const statusDiv = document.getElementById('gpsStatus');
             if (!navigator.geolocation) {
                 statusDiv.innerHTML = "❌ 您的瀏覽器不支援 GPS 定位";
@@ -484,23 +476,22 @@
                 return;
             }
 
-            statusDiv.innerHTML = `<span class="animate-spin-custom">📡</span> 正在搜尋衛星定位中，請稍候...`;
+            statusDiv.innerHTML = '<span class="animate-spin-custom">📡</span> 正在搜尋衛星定位中，請稍候...';
             navigator.geolocation.getCurrentPosition(
-                (position) => {
+                function(position) {
                     currentLat = position.coords.latitude;
                     currentLng = position.coords.longitude;
-                    const acc = position.coords.accuracy ? ` (±${Math.round(position.coords.accuracy)}m)` : "";
-                    statusDiv.innerHTML = `✅ 已取得目前位置！<br><span class="text-base text-slate-300">緯度: ${currentLat.toFixed(4)}, 經度: ${currentLng.toFixed(4)}${acc}</span>`;
+                    const acc = position.coords.accuracy ? ' (±' + Math.round(position.coords.accuracy) + 'm)' : "";
+                    statusDiv.innerHTML = '✅ 已成功取得定位！<br><span class="text-base text-slate-300">緯度: ' + currentLat.toFixed(4) + ', 經度: ' + currentLng.toFixed(4) + acc + '</span>';
                     
-                    // 取得定位後立即更新地圖標記、距離與歷史清單距離
                     if (allRecords.length > 0) {
                         onSelectLocationChange();
                     } else {
-                        updateMapMarkers(null, null, "");
+                        updateMapMarkers(null, null, "", "");
                     }
                     renderRecordList();
                 },
-                (error) => {
+                function(error) {
                     console.error(error);
                     statusDiv.innerHTML = "⚠️ 尚未取得 GPS 定位，請點擊上方藍色按鈕重試";
                     if (!isSilent) {
@@ -515,9 +506,9 @@
             const input = document.getElementById('locDesc');
             const currentVal = input.value.trim();
             if (!currentVal) {
-                input.value = `${tag} - `;
-            } else if (!currentVal.startsWith(tag)) {
-                input.value = `${tag} - ${currentVal}`;
+                input.value = tag + ' - ';
+            } else if (currentVal.indexOf(tag) !== 0) {
+                input.value = tag + ' - ' + currentVal;
             }
             input.focus();
         }
@@ -527,7 +518,7 @@
             const desc = descInput.value.trim();
 
             if (currentLat === null || currentLng === null) {
-                showModal("請先點擊上方的「更新目前 GPS 位置」取得定位！");
+                showModal("請先點擊上方的「開啟 GPS 並取得目前位置」！");
                 return;
             }
 
@@ -538,7 +529,7 @@
             }
 
             const now = new Date();
-            const timeString = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            const timeString = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
 
             const newRecord = {
                 id: Date.now(),
@@ -559,42 +550,40 @@
         function renderRecordList() {
             const container = document.getElementById('allRecordList');
             if (allRecords.length === 0) {
-                container.innerHTML = `<div class="p-6 bg-slate-950 rounded-2xl text-center text-slate-400 text-xl">目前尚無歷史紀錄。</div>`;
+                container.innerHTML = '<div class="p-6 bg-slate-950 rounded-2xl text-center text-slate-400 text-xl">目前尚無歷史紀錄。</div>';
                 return;
             }
 
-            container.innerHTML = allRecords.map((item, index) => {
+            container.innerHTML = allRecords.map(function(item, index) {
                 let distBadge = "";
                 if (currentLat !== null && currentLng !== null) {
                     const d = calculateDistance(currentLat, currentLng, item.lat, item.lng);
-                    distBadge = `<span class="text-sm bg-emerald-950 text-emerald-300 px-3 py-1 rounded-xl border border-emerald-700 font-bold">📏 距今 ${formatDistanceText(d)}</span>`;
+                    distBadge = '<div><span class="text-sm bg-emerald-950 text-emerald-300 px-3 py-1 rounded-xl border border-emerald-700 font-bold">📏 距今 ' + formatDistanceText(d) + '</span></div>';
                 }
 
-                const navUrl = `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`;
+                const navUrl = 'https://www.google.com/maps/search/?api=1&query=' + item.lat + ',' + item.lng;
 
-                return `
-                    <div class="bg-slate-950 border-4 border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg">
-                        <div class="flex justify-between items-start gap-2">
-                            <h3 class="text-xl font-black text-amber-300 break-words">📌 ${escapeHtml(item.desc)}</h3>
-                            <span class="text-sm bg-slate-900 text-cyan-300 px-3 py-1 rounded-xl border border-cyan-700 whitespace-nowrap shrink-0">${escapeHtml(item.time)}</span>
-                        </div>
-                        ${distBadge ? `<div>${distBadge}</div>` : ''}
-                        <div class="grid grid-cols-2 gap-2 pt-2">
-                            <button onclick="selectAndFocusMap(${index})" class="bg-cyan-600 hover:bg-cyan-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-cyan-300 shadow whitespace-nowrap">
-                                🗺️ 地圖查看
-                            </button>
-                            <a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="btn-touch bg-emerald-600 hover:bg-emerald-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-emerald-300 shadow flex items-center justify-center whitespace-nowrap">
-                                🚗 直接導航
-                            </a>
-                            <button onclick="openEditModal(${index})" class="bg-amber-600 hover:bg-amber-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-amber-300 shadow whitespace-nowrap">
-                                ✏️ 修改名稱
-                            </button>
-                            <button onclick="confirmDeleteRecord(${index})" class="bg-rose-700 hover:bg-rose-600 text-white text-lg font-bold py-3 px-3 rounded-xl border-2 border-rose-400 shadow whitespace-nowrap">
-                                🗑️ 刪除紀錄
-                            </button>
-                        </div>
-                    </div>
-                `;
+                return '<div class="bg-slate-950 border-4 border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg">' +
+                    '<div class="flex justify-between items-start gap-2">' +
+                        '<h3 class="text-xl font-black text-amber-300 break-words">📌 ' + escapeHtml(item.desc) + '</h3>' +
+                        '<span class="text-sm bg-slate-900 text-cyan-300 px-3 py-1 rounded-xl border border-cyan-700 whitespace-nowrap shrink-0">' + escapeHtml(item.time) + '</span>' +
+                    '</div>' +
+                    distBadge +
+                    '<div class="grid grid-cols-2 gap-2 pt-2">' +
+                        '<button onclick="selectAndFocusMap(' + index + ')" class="bg-cyan-600 hover:bg-cyan-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-cyan-300 shadow whitespace-nowrap">' +
+                            '🗺️ 地圖定位' +
+                        '</button>' +
+                        '<a href="' + navUrl + '" target="_blank" rel="noopener noreferrer" class="btn-touch bg-emerald-600 hover:bg-emerald-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-emerald-300 shadow flex items-center justify-center whitespace-nowrap">' +
+                            '🚗 直接導航' +
+                        '</a>' +
+                        '<button onclick="openEditModal(' + index + ')" class="bg-amber-600 hover:bg-amber-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-amber-300 shadow whitespace-nowrap">' +
+                            '✏️ 修改名稱' +
+                        '</button>' +
+                        '<button onclick="confirmDeleteRecord(' + index + ')" class="bg-rose-700 hover:bg-rose-600 text-white text-lg font-bold py-3 px-3 rounded-xl border-2 border-rose-400 shadow whitespace-nowrap">' +
+                            '🗑️ 刪除紀錄' +
+                        '</button>' +
+                    '</div>' +
+                '</div>';
             }).join('');
         }
 
@@ -604,13 +593,12 @@
             document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
-        // 修改名稱功能
         function openEditModal(index) {
             pendingEditIndex = index;
             const input = document.getElementById('editDescInput');
             input.value = allRecords[index].desc;
             document.getElementById('editModal').classList.remove('hidden');
-            setTimeout(() => input.focus(), 100);
+            setTimeout(function() { input.focus(); }, 100);
         }
 
         function closeEditModal() {
@@ -636,7 +624,7 @@
 
         function confirmDeleteRecord(index) {
             pendingDeleteIndex = index;
-            document.getElementById('deleteTargetName').innerText = `「${allRecords[index].desc}」`;
+            document.getElementById('deleteTargetName').innerText = '「' + allRecords[index].desc + '」';
             document.getElementById('deleteModal').classList.remove('hidden');
         }
 
@@ -651,7 +639,6 @@
                 allRecords.splice(pendingDeleteIndex, 1);
                 saveData();
 
-                // 智慧計算刪除後的選取索引，避免視角亂跳
                 let nextIndex = 0;
                 if (!isNaN(currentSelected)) {
                     nextIndex = pendingDeleteIndex < currentSelected
@@ -665,31 +652,26 @@
             closeDeleteModal();
         };
 
-        // 複製 LINE 報平安（含傳統 execCommand 備援）
         function copyLineReport() {
             if (allRecords.length === 0) {
                 showModal("目前沒有任何打卡紀錄可以複製！");
                 return;
             }
 
-            let reportText = "📍【旅遊平安回報與足跡】
-";
+            let reportText = "📍【旅遊平安回報與足跡】\n";
             const items = allRecords.slice(0, 5);
-            items.forEach((item, idx) => {
-                reportText += `${idx + 1}. ${item.desc} (${item.time})
-`;
-                reportText += `   導航：https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}
-`;
+            items.forEach(function(item, idx) {
+                reportText += (idx + 1) + ". " + item.desc + " (" + item.time + ")\n";
+                reportText += "   導航：https://www.google.com/maps/search/?api=1&query=" + item.lat + "," + item.lng + "\n";
             });
             reportText += "家人們不用擔心，我目前平安順利！❤️";
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(reportText)
-                    .then(() => {
-                        showModal("📋 已成功複製報平安足跡文字！
-可以直接貼到 LINE 傳給家人！");
+                    .then(function() {
+                        showModal("📋 已成功複製報平安足跡文字！\n可以直接貼到 LINE 傳給家人！");
                     })
-                    .catch(() => {
+                    .catch(function() {
                         fallbackCopyText(reportText);
                     });
             } else {
@@ -708,8 +690,7 @@
             try {
                 const ok = document.execCommand('copy');
                 if (ok) {
-                    showModal("📋 已成功複製報平安足跡文字！
-可以直接貼到 LINE 傳給家人！");
+                    showModal("📋 已成功複製報平安足跡文字！\n可以直接貼到 LINE 傳給家人！");
                 } else {
                     showModal("⚠️ 瀏覽器限制自動複製，請改用「備份回憶資料」保存。");
                 }
@@ -729,17 +710,17 @@
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement('a');
             anchor.href = url;
-            anchor.download = `travel_footprint_backup_${new Date().toISOString().slice(0,10)}.json`;
+            anchor.download = "travel_footprint_backup_" + new Date().toISOString().slice(0, 10) + ".json";
             document.body.appendChild(anchor);
             anchor.click();
             anchor.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
             showModal("📤 備份檔案已成功下載！");
         }
 
         function triggerImport() {
             const fileInput = document.getElementById('importFile');
-            fileInput.value = ''; // 清空上次選取，確保重複選同檔名也能觸發
+            fileInput.value = '';
             fileInput.click();
         }
 
@@ -758,22 +739,23 @@
                     } else if (parsed && typeof parsed === 'object') {
                         const latest = Array.isArray(parsed.latestRecords) ? parsed.latestRecords : [];
                         const history = Array.isArray(parsed.historyRecords) ? parsed.historyRecords : [];
-                        imported = [...latest, ...history];
+                        imported = latest.concat(history);
                     }
 
-                    // 過濾並驗證每筆資料必要欄位
-                    const validRecords = imported.filter(item =>
-                        item &&
-                        typeof item.desc === 'string' &&
-                        typeof item.lat === 'number' && !isNaN(item.lat) &&
-                        typeof item.lng === 'number' && !isNaN(item.lng)
-                    ).map((item, i) => ({
-                        id: item.id || (Date.now() + i),
-                        desc: item.desc,
-                        lat: item.lat,
-                        lng: item.lng,
-                        time: item.time || "未知時間"
-                    }));
+                    const validRecords = imported.filter(function(item) {
+                        return item &&
+                            typeof item.desc === 'string' &&
+                            typeof item.lat === 'number' && !isNaN(item.lat) &&
+                            typeof item.lng === 'number' && !isNaN(item.lng);
+                    }).map(function(item, i) {
+                        return {
+                            id: item.id || (Date.now() + i),
+                            desc: item.desc,
+                            lat: item.lat,
+                            lng: item.lng,
+                            time: item.time || "未知時間"
+                        };
+                    });
 
                     if (validRecords.length === 0) {
                         showModal("⚠️ 備份檔案中找不到有效的打卡座標紀錄！");
@@ -784,8 +766,7 @@
                     saveData();
                     updateDropdownAndMap(0);
                     renderRecordList();
-                    showModal(`📥 備份資料還原成功！
-共載入 ${validRecords.length} 筆足跡紀錄。`);
+                    showModal("📥 備份資料還原成功！\n共載入 " + validRecords.length + " 筆足跡紀錄。");
                 } catch (err) {
                     console.error(err);
                     showModal("❌ 解析備份檔案失敗，請確認檔案格式是否為正確的 JSON 備份檔！");
@@ -800,14 +781,14 @@
             const R = 6371;
             const dLat = deg2rad(lat2 - lat1);
             const dLon = deg2rad(lon2 - lon1);
-            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
                       Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
-                      Math.sin(dLon/2) * Math.sin(dLon/2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             return R * c;
         }
 
-        function deg2rad(deg) { return deg * (Math.PI/180); }
+        function deg2rad(deg) { return deg * (Math.PI / 180); }
 
         function escapeHtml(str) {
             return String(str)
@@ -829,7 +810,7 @@
                 toggleText.innerText = '[ 展開 🔽 ]';
             }
             if (map) {
-                setTimeout(() => map.invalidateSize(), 100);
+                setTimeout(function() { map.invalidateSize(); }, 100);
             }
         }
     </script>
