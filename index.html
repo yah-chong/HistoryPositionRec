@@ -205,10 +205,10 @@
         <!-- 模式切換分頁按鈕 -->
         <div class="grid grid-cols-2 gap-3 bg-slate-900 p-2 rounded-2xl border-2 border-slate-700 shadow-lg">
             <button id="tabLiveBtn" onclick="switchMode('live')" class="bg-blue-600 text-white text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-blue-300 shadow transition-all">
-                📡 即時現場打卡
+                📡 現場打卡
             </button>
             <button id="tabRetroBtn" onclick="switchMode('retro')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-transparent transition-all">
-                🕰️ 事後回憶補登
+                🕰️ 回憶補登
             </button>
         </div>
 
@@ -238,7 +238,7 @@
             </div>
         </section>
 
-        <!-- 【模式二】事後回憶補登專屬區塊 -->
+        <!-- 【模式二】回憶補登專屬區塊 -->
         <section id="retroCheckInSection" class="hidden bg-slate-900 border-2 border-amber-400/80 rounded-2xl p-4 shadow-xl space-y-4">
             <div class="flex items-center justify-between border-b border-slate-800 pb-2">
                 <h2 class="text-xl font-black text-amber-300">
@@ -330,7 +330,7 @@
                 </div>
 
                 <button onclick="saveRetroCheckIn()" class="w-full bg-amber-600 hover:bg-amber-500 text-white text-xl font-black py-4 px-4 rounded-xl shadow-md border-2 border-amber-300 flex items-center justify-center gap-2 whitespace-nowrap transition-transform active:scale-95">
-                    🕰️ 儲存事後回憶補登
+                    🕰️ 儲存回憶補登
                 </button>
             </div>
         </section>
