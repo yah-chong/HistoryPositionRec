@@ -250,10 +250,10 @@
             <!-- 來源 1：上傳照片自動提取 EXIF -->
             <div class="bg-slate-950 p-3.5 rounded-xl border border-cyan-500/50 space-y-2">
                 <div class="text-base font-bold text-cyan-300">
-                    📷 方法 A：選取當時照片自動讀取時間與 GPS
+                    📷 方法 A：選照片讀取時間及GPS
                 </div>
                 <button onclick="triggerPhotoExif()" class="w-full bg-cyan-700 hover:bg-cyan-600 text-white text-lg font-black py-3 px-4 rounded-xl border-2 border-cyan-400 flex items-center justify-center gap-2 transition-transform active:scale-95">
-                    🖼️ 從手機相簿選擇照片提取資訊
+                    🖼️ 從相簿選擇照片提取資訊
                 </button>
                 <input type="file" id="photoExifInput" accept="image/*,.heic,.heif" class="hidden" onchange="handlePhotoExif(event)">
                 <div id="exifStatus" class="text-sm text-slate-400 text-center leading-relaxed">
@@ -267,7 +267,7 @@
                     🗺️ 方法 B：無照片或無 GPS 時手動指定座標
                 </div>
                 <button id="mapPickToggleBtn" onclick="toggleMapPickMode()" class="w-full bg-purple-700 hover:bg-purple-600 text-white text-lg font-black py-3 px-4 rounded-xl border-2 border-purple-400 flex items-center justify-center gap-2 transition-transform active:scale-95">
-                    📍 開啟「點擊下方地圖選點」模式
+                    📍 點擊下方地圖選點
                 </button>
                 <div class="flex gap-2">
                     <input type="text" id="gmapsUrlInput" placeholder="或貼上 Google 地圖網址 / 經緯度..." class="flex-1 bg-slate-900 text-white border border-slate-600 rounded-xl px-3 text-base placeholder-slate-500 focus:outline-none focus:border-purple-400">
@@ -643,7 +643,7 @@
                 mapEl.style.cursor = "crosshair";
                 document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
             } else {
-                btn.innerText = "📍 開啟「點擊下方地圖選點」模式";
+                btn.innerText = "📍點擊下方地圖選點";
                 btn.classList.replace('bg-rose-700', 'bg-purple-700');
                 banner.classList.add('hidden');
                 mapEl.style.cursor = "";
@@ -665,7 +665,7 @@
             if (typeof exifr === 'undefined') {
                 const reason = "EXIF 解析元件尚未載入完成（可能是網路連線或擋廣告外掛阻擋 CDN）。";
                 statusEl.innerHTML = `<span class="text-rose-400 font-bold">❌ ${reason}</span>`;
-                showModal(`❌ 照片解析失敗\n\n原因：${reason}\n建議：請重新整理網頁，或直接點選「📍 開啟點擊下方地圖選點模式」。`);
+                showModal(`❌ 照片解析失敗\n\n原因：${reason}\n建議：請重新整理網頁，或直接點選「📍 點擊下方地圖選點`);
                 event.target.value = '';
                 return;
             }
@@ -738,7 +738,7 @@
                     ? `解析 GPS 時發生錯誤（${gpsErr}），可能是 HEIC 格式在目前瀏覽器受限。`
                     : "這張照片檔案內沒有 GPS 經緯度資料（可能拍照時在室內/無定位、從 LINE 轉傳被移除定位，或選照片時「選項 → 位置」未開啟）。";
                 statusEl.innerHTML = `<span class="text-amber-300 font-bold">⚠️ 已帶入照片時間，但無 GPS 座標。</span><br><span class="text-xs text-slate-300">${escapeHtml(detail)}</span>`;
-                showModal(`⚠️ 已帶入照片時間，但未取得 GPS 座標\n\n原因：${detail}\n\n解法：請點選「📍 開啟點擊下方地圖選點模式」，直接在下方地圖點選位置即可補齊！`);
+                showModal(`⚠️ 已帶入照片時間，但未取得 GPS 座標\n\n原因：${detail}\n\n解法：請點選「📍 點擊下方地圖選點，直接在下方地圖點選位置即可補齊！`);
             } else if (!foundTime && foundGps) {
                 const detail = metaErr ? `讀取日期標籤失敗（${metaErr}）` : "照片未記錄原始拍攝日期時間，已保留目前選擇的日期時間。";
                 statusEl.innerHTML = `<span class="text-emerald-300 font-bold">✅ 已帶入 GPS 座標（${lat}, ${lng}），正秒搜附近重要景點...</span><br><span class="text-xs text-slate-300">${escapeHtml(detail)}</span>`;
@@ -748,7 +748,7 @@
                     ? `格式解析錯誤（${gpsErr || metaErr}）。`
                     : "照片中找不到 EXIF 拍攝時間與 GPS 定位資料（常見於通訊軟體下載圖、螢幕截圖，或 iPhone 選取照片時未勾選「位置」）。";
                 statusEl.innerHTML = `<span class="text-rose-400 font-bold">❌ 無法從照片自動提取時間與座標。</span><br><span class="text-xs text-slate-300">${escapeHtml(techReason)}</span>`;
-                showModal(`❌ 照片自動定位失敗\n\n原因：${techReason}\n\n建議做法：\n1. 在 iPhone「照片」App 點開該照片按 (i) 確認是否有地點\n2. 選照片時確認「選項 → 位置」已開啟\n3. 或直接點選「📍 開啟點擊下方地圖選點模式」手動選點`);
+                showModal(`❌ 照片自動定位失敗\n\n原因：${techReason}\n\n建議做法：\n1. 在 iPhone「照片」App 點開該照片按 (i) 確認是否有地點\n2. 選照片時確認「選項 → 位置」已開啟\n3. 或直接點選「📍 點擊下方地圖選點 手動選點`);
             }
 
             event.target.value = '';
