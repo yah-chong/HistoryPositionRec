@@ -2,22 +2,29 @@
 <html lang="zh-TW" translate="no">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="google" content="notranslate">
-    <title>旅遊駐點足跡與打卡系統</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="旅遊足跡">
+    <meta name="theme-color" content="#0b0f19">
+    <title>旅遊專用足跡與打卡系統</title>
+    <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="">
+    <link id="faviconIcon" rel="icon" type="image/png" href="">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Leaflet CSS & JS 地圖庫 -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- exifr 完整版 EXIF / GPS 解析庫（含備援） -->
+    <script id="exifrScript" src="https://cdn.jsdelivr.net/npm/exifr/dist/full.umd.js" onerror="loadExifrFallback()"></script>
     <style>
         body {
             background-color: #0b0f19;
             color: #ffffff;
             font-size: 1.25rem;
-            overflow-x: hidden;
         }
-        button, input, select, a.btn-touch {
+        button, input, select {
             min-height: 56px;
         }
         @keyframes spin {
@@ -34,212 +41,430 @@
             font-weight: bold;
             font-size: 1.1rem;
         }
-        .custom-pin-wrapper {
-            background: transparent;
-            border: none;
-        }
-        .pin-me {
-            width: 34px;
-            height: 34px;
-            background-color: #2563eb;
-            border: 4px solid #ffffff;
-            border-radius: 50%;
-            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.45), 0 4px 10px rgba(0,0,0,0.6);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #ffffff;
-            font-size: 14px;
-            font-weight: 900;
-        }
-        .pin-target {
-            width: 38px;
-            height: 38px;
-            background-color: #dc2626;
-            border: 4px solid #fef08a;
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(-45deg);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.65);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .pin-target span {
-            transform: rotate(45deg);
-            font-size: 16px;
-            line-height: 1;
+        input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            transform: scale(1.3);
+            cursor: pointer;
         }
     </style>
 </head>
-<body class="bg-slate-950 text-white min-h-screen px-4 py-6 font-sans overflow-x-hidden">
+<body class="bg-slate-950 text-white min-h-screen px-4 py-5 font-sans">
 
-    <div class="max-w-2xl mx-auto space-y-6">
-        <!-- 標題 (黃框單行顯示) -->
-        <header class="text-center bg-slate-900 border-4 border-amber-400 rounded-3xl p-5 shadow-2xl">
-            <h1 class="text-xl sm:text-3xl font-black text-amber-300 whitespace-nowrap overflow-hidden text-ellipsis">
-                📍 旅遊駐點足跡與打卡系統
-            </h1>
+    <div class="max-w-2xl mx-auto space-y-5">
+        <!-- 品牌視覺頂部標題列 -->
+        <header class="bg-gradient-to-r from-slate-900 via-[#13233c] to-slate-900 border-2 border-amber-400/90 rounded-2xl p-3.5 sm:p-4 shadow-xl flex items-center justify-center gap-3.5 sm:gap-4">
+            <div class="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-2xl overflow-hidden shadow-lg border-2 border-sky-300/70 bg-[#8ED6EE]">
+                <svg id="brandLogoSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" class="w-full h-full">
+                    <defs>
+                        <radialGradient id="earthGradCustom" cx="42%" cy="32%" r="68%">
+                            <stop offset="0%" stop-color="#284263"/>
+                            <stop offset="55%" stop-color="#172A45"/>
+                            <stop offset="100%" stop-color="#0E1A2B"/>
+                        </radialGradient>
+                        <clipPath id="earthClipCustom">
+                            <circle cx="520" cy="508" r="395"/>
+                        </clipPath>
+                    </defs>
+
+                    <rect width="1024" height="1024" fill="#8ED6EE"/>
+                    <polygon points="155,48 184,116 258,122 201,170 219,242 155,203 91,242 109,170 52,122 126,116"
+                             fill="#F4A3B8" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
+                    <polygon points="732,102 749,144 794,148 760,178 770,222 732,198 694,222 704,178 670,148 715,144"
+                             fill="#C084FC" fill-opacity="0.38" stroke="#8B3A9E" stroke-width="7" stroke-linejoin="round"/>
+
+                    <g stroke="#DC3545" stroke-width="14" stroke-linecap="round">
+                        <line x1="875" y1="35" x2="875" y2="78"/>
+                        <line x1="875" y1="212" x2="875" y2="255"/>
+                        <line x1="765" y1="145" x2="808" y2="145"/>
+                        <line x1="942" y1="145" x2="985" y2="145"/>
+                        <line x1="797" y1="67" x2="828" y2="98"/>
+                        <line x1="922" y1="192" x2="953" y2="223"/>
+                        <line x1="953" y1="67" x2="922" y2="98"/>
+                        <line x1="828" y1="192" x2="797" y2="223"/>
+                        <line x1="822" y1="45" x2="846" y2="85"/>
+                        <line x1="928" y1="45" x2="904" y2="85"/>
+                        <line x1="775" y1="100" x2="815" y2="118"/>
+                        <line x1="975" y1="100" x2="935" y2="118"/>
+                        <line x1="775" y1="190" x2="815" y2="172"/>
+                        <line x1="975" y1="190" x2="935" y2="172"/>
+                        <line x1="822" y1="245" x2="846" y2="205"/>
+                        <line x1="928" y1="245" x2="904" y2="205"/>
+                    </g>
+                    <circle cx="875" cy="145" r="46" fill="#EE2B2B"/>
+
+                    <g fill="none" stroke-linecap="round">
+                        <path d="M 38 972 Q 26 840 44 725" stroke="#2E9E5B" stroke-width="11"/>
+                        <path d="M 68 975 Q 84 865 66 775" stroke="#8FD14F" stroke-width="9"/>
+                        <path d="M 102 978 Q 92 910 108 860" stroke="#6B8CAE" stroke-width="9"/>
+                        <path d="M 142 978 Q 156 915 144 872" stroke="#2E9E5B" stroke-width="9"/>
+                        <path d="M 226 982 Q 214 925 228 880" stroke="#8FD14F" stroke-width="9"/>
+                        <path d="M 392 985 Q 384 935 396 895" stroke="#8FD14F" stroke-width="8"/>
+                        <path d="M 458 985 Q 466 938 454 898" stroke="#8FD14F" stroke-width="8"/>
+                        <path d="M 526 985 Q 520 942 532 905" stroke="#8FD14F" stroke-width="8"/>
+                        <path d="M 852 978 Q 842 870 858 755" stroke="#2E9E5B" stroke-width="11"/>
+                        <path d="M 896 978 Q 908 890 892 805" stroke="#8FD14F" stroke-width="9"/>
+                        <path d="M 946 978 Q 934 865 954 745" stroke="#2E9E5B" stroke-width="11"/>
+                        <path d="M 976 978 Q 988 895 972 820" stroke="#8FD14F" stroke-width="9"/>
+                    </g>
+
+                    <g transform="translate(808, 922)" fill="none" stroke="#9B2C2C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M -75 0 C -55 -35, 25 -35, 62 0 C 25 35, -55 35, -75 0 Z"/>
+                        <polygon points="62,0 98,-26 88,0 98,26"/>
+                        <path d="M -18 -25 L -8 -42 L 10 -24"/>
+                        <path d="M -12 25 L -2 40 L 14 24"/>
+                        <path d="M -22 -14 C -10 -5, -10 8, -22 16"/>
+                        <path d="M -5 -16 C 7 -5, 7 8, -5 17"/>
+                        <circle cx="-48" cy="-6" r="4" fill="#9B2C2C"/>
+                    </g>
+
+                    <circle cx="520" cy="508" r="395" fill="url(#earthGradCustom)" stroke="#1E3A5F" stroke-width="12"/>
+
+                    <g clip-path="url(#earthClipCustom)" fill="none" stroke="#64748B" stroke-opacity="0.45" stroke-width="9">
+                        <ellipse cx="520" cy="508" rx="145" ry="395"/>
+                        <ellipse cx="520" cy="508" rx="285" ry="395"/>
+                        <line x1="125" y1="508" x2="915" y2="508"/>
+                        <path d="M 125 340 Q 520 395 915 340"/>
+                        <path d="M 125 676 Q 520 621 915 676"/>
+                    </g>
+
+                    <path d="M 332 478
+                             C 295 565, 315 655, 355 715
+                             C 415 795, 515 675, 555 645
+                             C 610 605, 685 685, 735 765"
+                          fill="none"
+                          stroke="#7DD3FC"
+                          stroke-width="18"
+                          stroke-linecap="round"
+                          stroke-dasharray="28 24"/>
+
+                    <g transform="translate(328, 325) rotate(8)">
+                        <path d="M 0 -152
+                                 C 82 -152, 142 -92, 142 -14
+                                 C 142 74, 22 146, 0 182
+                                 C -22 146, -142 74, -142 -14
+                                 C -142 -92, -82 -152, 0 -152 Z"
+                              fill="#14A89B"/>
+                        <circle cx="0" cy="-22" r="46" fill="#FFFFFF"/>
+                    </g>
+
+                    <g transform="translate(415, 685) rotate(-14) scale(1.18)">
+                        <path d="M -46 -22
+                                 C -56 -88, 52 -88, 52 -16
+                                 C 52 38, 36 68, 42 115
+                                 C 48 165, -46 168, -44 114
+                                 C -42 64, -40 24, -46 -22 Z"
+                              fill="#FACC15"/>
+                        <ellipse cx="44" cy="-112" rx="22" ry="27" transform="rotate(14 44 -112)" fill="#FACC15"/>
+                        <ellipse cx="14" cy="-126" rx="15" ry="20" transform="rotate(6 14 -126)" fill="#FACC15"/>
+                        <ellipse cx="-12" cy="-124" rx="14" ry="18" transform="rotate(-4 -12 -124)" fill="#FACC15"/>
+                        <ellipse cx="-36" cy="-114" rx="13" ry="17" transform="rotate(-12 -36 -114)" fill="#FACC15"/>
+                        <ellipse cx="-58" cy="-96" rx="12" ry="15" transform="rotate(-20 -58 -96)" fill="#FACC15"/>
+                    </g>
+
+                    <g transform="translate(625, 482) rotate(16) scale(1.36)">
+                        <path d="M -48 -24
+                                 C -58 -92, 54 -92, 54 -18
+                                 C 54 38, 38 70, 44 118
+                                 C 50 168, -48 170, -46 116
+                                 C -44 66, -42 24, -48 -24 Z"
+                              fill="#FACC15"/>
+                        <ellipse cx="-46" cy="-115" rx="23" ry="28" transform="rotate(-14 -46 -115)" fill="#FACC15"/>
+                        <ellipse cx="-16" cy="-128" rx="16" ry="21" transform="rotate(-6 -16 -128)" fill="#FACC15"/>
+                        <ellipse cx="10" cy="-126" rx="15" ry="19" transform="rotate(4 10 -126)" fill="#FACC15"/>
+                        <ellipse cx="34" cy="-116" rx="14" ry="18" transform="rotate(12 34 -116)" fill="#FACC15"/>
+                        <ellipse cx="56" cy="-98" rx="12" ry="16" transform="rotate(20 56 -98)" fill="#FACC15"/>
+                    </g>
+
+                    <g transform="translate(748, 818)">
+                        <path d="M -52 12 L -8 54 L 82 -44"
+                              fill="none"
+                              stroke="#D97706"
+                              stroke-width="44"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"/>
+                        <path d="M -52 12 L -8 54 L 82 -44"
+                              fill="none"
+                              stroke="#FACC15"
+                              stroke-width="26"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"/>
+                    </g>
+                </svg>
+            </div>
+
+            <div class="text-left">
+                <h1 class="text-2xl sm:text-3xl font-black text-amber-300 tracking-wide leading-tight">
+                    旅遊足跡與打卡系統
+                </h1>
+                <p class="text-sm sm:text-base text-sky-200 font-bold mt-0.5">
+                    足跡所至・平安相伴
+                </p>
+            </div>
         </header>
 
-        <!-- GPS 定位區塊 (藍框) -->
-        <section class="bg-slate-900 border-4 border-blue-400 rounded-3xl p-5 shadow-2xl space-y-4">
+        <!-- 模式切換分頁按鈕 -->
+        <div class="grid grid-cols-2 gap-3 bg-slate-900 p-2 rounded-2xl border-2 border-slate-700 shadow-lg">
+            <button id="tabLiveBtn" onclick="switchMode('live')" class="bg-blue-600 text-white text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-blue-300 shadow transition-all">
+                📡 即時現場打卡
+            </button>
+            <button id="tabRetroBtn" onclick="switchMode('retro')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-transparent transition-all">
+                🕰️ 事後回憶補登
+            </button>
+        </div>
+
+        <!-- 【模式一】即時現場 GPS 定位與打卡核心區塊 -->
+        <section id="liveCheckInSection" class="bg-slate-900 border-2 border-blue-400/60 rounded-2xl p-4 shadow-xl space-y-4">
             <div>
-                <button onclick="getGPSLocation(false)" id="gpsBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white text-xl sm:text-2xl font-black py-4 px-4 rounded-2xl shadow-xl border-4 border-blue-300 flex items-center justify-center gap-2 whitespace-nowrap transition-transform active:scale-95">
+                <button onclick="getGPSLocation()" id="gpsBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white text-xl sm:text-2xl font-black py-4 px-4 rounded-xl shadow-md border-2 border-blue-300 flex items-center justify-center gap-2 whitespace-nowrap transition-transform active:scale-95">
                     📡 開啟 GPS 並取得目前位置
                 </button>
-                <div id="gpsStatus" class="mt-3 text-lg sm:text-xl text-amber-300 font-bold bg-slate-950 p-4 rounded-xl border-2 border-slate-800 text-center">
-                    ⏳ 正在自動取得 GPS 定位...
+                <div id="gpsStatus" class="mt-3 text-lg sm:text-xl text-amber-300 font-bold bg-slate-950 p-3 rounded-xl border border-slate-800 text-center">
+                    ⚠️ 尚未取得 GPS 定位
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800 space-y-3">
+                <h2 class="text-lg sm:text-xl font-bold text-cyan-300">
+                    ✍️ 新增旅遊駐點打卡
+                </h2>
+                <div>
+                    <input type="text" id="locDesc" placeholder="請輸入景點名稱或說明..." class="w-full bg-slate-950 text-white border-2 border-amber-400/80 rounded-xl p-3 text-xl placeholder-slate-500 focus:outline-none">
+                </div>
+                <div>
+                    <button onclick="saveCheckIn()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xl font-black py-4 px-4 rounded-xl shadow-md border-2 border-emerald-300 flex items-center justify-center gap-2 whitespace-nowrap transition-transform active:scale-95">
+                        💾 儲存目前位置打卡
+                    </button>
                 </div>
             </div>
         </section>
 
-        <!-- 選擇打卡駐點足跡下拉選單 -->
-        <div class="bg-white text-gray-900 rounded-2xl p-4 shadow-xl border-4 border-slate-300">
-            <div class="flex items-center justify-between mb-2">
-                <label for="locationSelect" class="block text-lg font-bold">
-                    📍 選擇打卡駐點足跡：
-                </label>
-                <span id="recordCountBadge" class="text-sm font-black bg-blue-100 text-blue-800 px-3 py-1 rounded-full">
-                    共 0 筆
-                </span>
+        <!-- 【模式二】事後回憶補登專屬區塊 -->
+        <section id="retroCheckInSection" class="hidden bg-slate-900 border-2 border-amber-400/80 rounded-2xl p-4 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h2 class="text-xl font-black text-amber-300">
+                    🕰️ 事後回憶駐點補登
+                </h2>
+                <span class="text-xs bg-amber-950 text-amber-300 px-2.5 py-1 rounded-lg border border-amber-500/50">自動依時間排序</span>
             </div>
-            <select id="locationSelect" onchange="onSelectLocationChange()" class="w-full bg-slate-50 text-blue-700 font-bold border-2 border-blue-400 rounded-xl p-3 text-lg focus:outline-none">
-                <!-- 動態載入 -->
-            </select>
-        </div>
 
-        <!-- 目標距離顯示 -->
-        <div class="bg-emerald-100 text-emerald-950 rounded-2xl p-4 shadow-xl border-4 border-emerald-500 text-center space-y-1">
-            <div id="targetDistance" class="text-2xl sm:text-4xl font-black text-emerald-800 tracking-wider whitespace-nowrap overflow-hidden text-ellipsis">
-                距離目標：-- 公里
-            </div>
-            <div class="text-sm font-bold text-emerald-700">
-                🔵 藍點：目前位置 ｜ 🔴 紅標：目標駐點
-            </div>
-        </div>
-
-        <!-- 巨大化地圖顯示區域 (72vh) -->
-        <div class="w-full h-[72vh] rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-700 z-0 relative">
-            <div id="map" class="w-full h-full"></div>
-        </div>
-
-        <!-- 出發導航綠色按鈕 -->
-        <div>
-            <a id="navGoBtn" href="#" onclick="handleNavClick(event)" target="_blank" rel="noopener noreferrer" class="btn-touch w-full bg-emerald-600 hover:bg-emerald-500 text-white text-lg sm:text-2xl font-black py-4 px-4 rounded-2xl shadow-xl border-4 border-emerald-300 flex items-center justify-center gap-2 text-center whitespace-nowrap transition-transform active:scale-95">
-                🚗 出發導航 (開啟 Google 地圖)
-            </a>
-        </div>
-
-        <!-- 新增打卡區塊 -->
-        <section class="bg-slate-900 border-4 border-cyan-400 rounded-3xl p-5 shadow-2xl space-y-4">
-            <h2 class="text-xl sm:text-2xl font-black text-cyan-300">
-                ✍️ 新增旅遊駐點打卡
-            </h2>
-
-            <!-- 快速分類標籤 -->
-            <div class="grid grid-cols-4 gap-2">
-                <button type="button" onclick="applyQuickTag('駐點')" class="bg-slate-800 hover:bg-slate-700 text-amber-300 text-base sm:text-lg font-bold py-2 px-2 rounded-xl border-2 border-slate-600 whitespace-nowrap">
-                    ⛺ 駐點
+            <!-- 來源 1：上傳照片自動提取 EXIF -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-cyan-500/50 space-y-2">
+                <div class="text-base font-bold text-cyan-300">
+                    📷 方法 A：選取當時照片自動讀取時間與 GPS
+                </div>
+                <button onclick="triggerPhotoExif()" class="w-full bg-cyan-700 hover:bg-cyan-600 text-white text-lg font-black py-3 px-4 rounded-xl border-2 border-cyan-400 flex items-center justify-center gap-2 transition-transform active:scale-95">
+                    🖼️ 從手機相簿選擇照片提取資訊
                 </button>
-                <button type="button" onclick="applyQuickTag('景點')" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 text-base sm:text-lg font-bold py-2 px-2 rounded-xl border-2 border-slate-600 whitespace-nowrap">
-                    🏞️ 景點
-                </button>
-                <button type="button" onclick="applyQuickTag('休息站')" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 text-base sm:text-lg font-bold py-2 px-2 rounded-xl border-2 border-slate-600 whitespace-nowrap">
-                    ☕ 休息站
-                </button>
-                <button type="button" onclick="applyQuickTag('美食')" class="bg-slate-800 hover:bg-slate-700 text-rose-300 text-base sm:text-lg font-bold py-2 px-2 rounded-xl border-2 border-slate-600 whitespace-nowrap">
-                    🍜 美食
-                </button>
+                <input type="file" id="photoExifInput" accept="image/*,.heic,.heif" class="hidden" onchange="handlePhotoExif(event)">
+                <div id="exifStatus" class="text-sm text-slate-400 text-center leading-relaxed">
+                    支援 iPhone / Android 含定位資訊之原始照片（選照片時請確認「選項 → 位置」已開啟）
+                </div>
             </div>
 
-            <div class="space-y-2">
-                <input type="text" id="locDesc" placeholder="請輸入景點名稱或說明..." class="w-full bg-slate-950 text-white border-4 border-amber-400 rounded-2xl p-4 text-xl placeholder-slate-500 focus:outline-none">
+            <!-- 來源 2：地圖點擊選點 或 貼上 Google 地圖連結 -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-purple-500/50 space-y-3">
+                <div class="text-base font-bold text-purple-300">
+                    🗺️ 方法 B：無照片或無 GPS 時手動指定座標
+                </div>
+                <button id="mapPickToggleBtn" onclick="toggleMapPickMode()" class="w-full bg-purple-700 hover:bg-purple-600 text-white text-lg font-black py-3 px-4 rounded-xl border-2 border-purple-400 flex items-center justify-center gap-2 transition-transform active:scale-95">
+                    📍 開啟「點擊下方地圖選點」模式
+                </button>
+                <div class="flex gap-2">
+                    <input type="text" id="gmapsUrlInput" placeholder="或貼上 Google 地圖網址 / 經緯度..." class="flex-1 bg-slate-900 text-white border border-slate-600 rounded-xl px-3 text-base placeholder-slate-500 focus:outline-none focus:border-purple-400">
+                    <button onclick="parseLocationInput()" class="bg-slate-700 hover:bg-slate-600 text-amber-300 font-bold px-4 rounded-xl border border-slate-500 text-base whitespace-nowrap">
+                        解析座標
+                    </button>
+                </div>
             </div>
 
-            <div>
-                <button onclick="saveCheckIn()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xl font-black py-4 px-4 rounded-2xl shadow-xl border-4 border-emerald-300 flex items-center justify-center gap-2 whitespace-nowrap transition-transform active:scale-95">
-                    💾 儲存目前位置打卡
+            <!-- 補登資料確認表單 -->
+            <div class="space-y-3 pt-2 border-t border-slate-800">
+                <div>
+                    <label for="retroDateTime" class="block text-base font-bold text-amber-200 mb-1">
+                        📅 當時抵達的日期與時間：
+                    </label>
+                    <input type="datetime-local" id="retroDateTime" class="w-full bg-slate-950 text-white border-2 border-amber-400/70 rounded-xl p-3 text-lg focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="retroLat" class="block text-sm font-bold text-slate-300 mb-1">緯度 (Lat)</label>
+                        <input type="number" step="any" id="retroLat" placeholder="例如 22.6273" onchange="onRetroCoordManualChange()" class="w-full bg-slate-950 text-cyan-300 font-mono border border-slate-600 rounded-xl p-3 text-base focus:outline-none focus:border-cyan-400">
+                    </div>
+                    <div>
+                        <label for="retroLng" class="block text-sm font-bold text-slate-300 mb-1">經度 (Lng)</label>
+                        <input type="number" step="any" id="retroLng" placeholder="例如 120.3014" onchange="onRetroCoordManualChange()" class="w-full bg-slate-950 text-cyan-300 font-mono border border-slate-600 rounded-xl p-3 text-base focus:outline-none focus:border-cyan-400">
+                    </div>
+                </div>
+
+                <!-- 附近景點/商店下拉選單（Photon 秒抓地標 + Overpass 細節補抓） -->
+                <div class="bg-slate-950/90 p-3 rounded-xl border border-amber-500/40 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label for="nearbyPoiSelect" class="block text-base font-bold text-amber-200">
+                            🧭 附近重要景點／商家快選：
+                        </label>
+                        <div class="flex flex-wrap gap-1.5" id="poiActionBtns">
+                            <button type="button" id="quickPoiBtn" onclick="searchNearbyHybrid(300, false)" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-cyan-300 px-2.5 py-1.5 rounded-lg border border-cyan-600/60 whitespace-nowrap">
+                                ⚡ 秒搜地標
+                            </button>
+                            <button type="button" id="deepPoiBtn" onclick="searchNearbyHybrid(350, true)" class="hidden text-xs bg-emerald-950 hover:bg-emerald-900 text-emerald-300 px-2.5 py-1.5 rounded-lg border border-emerald-500/60 whitespace-nowrap">
+                                ✨ 深度補抓小店
+                            </button>
+                            <button type="button" id="widenPoiBtn" onclick="searchNearbyHybrid(1000, true)" class="hidden text-xs bg-amber-950 hover:bg-amber-900 text-amber-300 px-2.5 py-1.5 rounded-lg border border-amber-500/60 whitespace-nowrap">
+                                🔍 擴大 1000m
+                            </button>
+                        </div>
+                    </div>
+                    <div id="nearbyPoiStatus" class="text-xs text-slate-400 leading-relaxed">
+                        取得 GPS 座標後，將優先秒抓附近重要景點、車站與知名店家；若需巷弄小店可點「✨ 深度補抓小店」。
+                    </div>
+                    <select id="nearbyPoiSelect" onchange="onNearbyPoiSelectChange()" class="hidden w-full bg-slate-900 text-amber-300 font-bold border-2 border-amber-400/80 rounded-xl p-3 text-base focus:outline-none">
+                    </select>
+
+                    <div>
+                        <label for="retroDesc" class="block text-base font-bold text-amber-200 mb-1">
+                            ✍️ 景點名稱與回憶亮點（可選填或手動輸入）：
+                        </label>
+                        <input type="text" id="retroDesc" placeholder="例如：白川鄉合掌村展望台（雪景超美）" class="w-full bg-slate-900 text-white border-2 border-amber-400/80 rounded-xl p-3 text-xl placeholder-slate-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <button onclick="saveRetroCheckIn()" class="w-full bg-amber-600 hover:bg-amber-500 text-white text-xl font-black py-4 px-4 rounded-xl shadow-md border-2 border-amber-300 flex items-center justify-center gap-2 whitespace-nowrap transition-transform active:scale-95">
+                    🕰️ 儲存事後回憶補登
                 </button>
             </div>
         </section>
 
+        <!-- 選擇打卡駐點足跡與出發導航按鈕並排 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div class="bg-white text-gray-900 rounded-2xl p-4 shadow-xl border-2 border-slate-300 h-full flex flex-col justify-between">
+                <label for="locationSelect" class="block text-lg font-bold mb-2">
+                    📍 選擇打卡駐點足跡：
+                </label>
+                <select id="locationSelect" onchange="onSelectLocationChange()" class="w-full bg-slate-50 text-blue-700 font-bold border-2 border-blue-400 rounded-xl p-3 text-lg focus:outline-none">
+                </select>
+            </div>
+
+            <div class="h-full flex items-end">
+                <a id="navGoBtn" href="#" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-base sm:text-lg font-black py-4 px-4 rounded-2xl shadow-xl border-2 border-emerald-300 flex items-center justify-center gap-2 text-center whitespace-nowrap transition-transform active:scale-95 h-full">
+                    🚗 出發導航 (開啟 Google 地圖)
+                </a>
+            </div>
+        </div>
+
+        <!-- 目標距離顯示 -->
+        <div class="bg-emerald-950/80 text-emerald-200 rounded-2xl p-3 shadow-md border-2 border-emerald-500/60 space-y-1 text-center">
+            <div class="text-base font-bold text-emerald-300">
+                📍 您與目標位置距離：
+            </div>
+            <div id="targetDistance" class="text-2xl sm:text-3xl font-black text-emerald-400 tracking-wider">
+                -- 公里
+            </div>
+        </div>
+
+        <!-- 地圖點擊選點提示條 -->
+        <div id="mapPickBanner" class="hidden bg-purple-700 text-white text-center font-black py-3 px-4 rounded-xl border-2 border-purple-300 animate-pulse">
+            👆 請直接點擊下方地圖上的位置來抓取座標！
+        </div>
+
+        <!-- 地圖顯示區域 -->
+        <div class="w-full h-[65vh] rounded-2xl overflow-hidden shadow-xl border-2 border-slate-700 z-0">
+            <div id="map" class="w-full h-full"></div>
+        </div>
+
         <!-- 報平安與備份小工具區塊 -->
-        <section class="bg-slate-900 border-4 border-amber-400 rounded-3xl p-5 shadow-2xl space-y-4">
-            <h2 class="text-xl sm:text-2xl font-black text-amber-300">
+        <section class="bg-slate-900 border-2 border-amber-400/60 rounded-2xl p-4 shadow-xl space-y-4">
+            <h2 class="text-lg sm:text-xl font-bold text-amber-300">
                 🛠️ 旅遊便利小工具
             </h2>
+            
+            <div class="bg-slate-950 p-3 rounded-xl border border-amber-500/40 space-y-2">
+                <label for="reportDaysSelect" class="block text-base font-bold text-amber-200">
+                    📋 選擇 LINE 報平安包含的天數範圍：
+                </label>
+                <select id="reportDaysSelect" class="w-full bg-slate-900 text-amber-300 font-bold border-2 border-amber-400 rounded-xl p-3 text-lg focus:outline-none">
+                    <option value="2" selected>最近 2 天內的打卡行程 (預設)</option>
+                    <option value="1">最近 1 天 (僅今天)</option>
+                    <option value="3">最近 3 天內的打卡行程</option>
+                    <option value="all">所有歷史打卡紀錄</option>
+                </select>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button onclick="copyLineReport()" class="bg-amber-600 hover:bg-amber-500 text-white text-lg font-bold py-3 px-3 rounded-2xl shadow border-2 border-amber-300 flex items-center justify-center gap-2 whitespace-nowrap">
+                <button onclick="copyLineReport()" class="bg-amber-600 hover:bg-amber-500 text-white text-lg font-bold py-3 px-3 rounded-xl shadow border border-amber-300 flex items-center justify-center gap-2 whitespace-nowrap">
                     📋 複製 LINE 報平安
                 </button>
-                <button onclick="exportBackup()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-lg font-bold py-3 px-3 rounded-2xl shadow border-2 border-indigo-300 flex items-center justify-center gap-2 whitespace-nowrap">
-                    📤 備份回憶資料
+                <button onclick="exportBackup()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-lg font-bold py-3 px-3 rounded-xl shadow border border-indigo-300 flex items-center justify-center gap-2 whitespace-nowrap">
+                    📤 備份回憶 (存雲端/iCloud)
                 </button>
-                <button onclick="triggerImport()" class="bg-violet-600 hover:bg-violet-500 text-white text-lg font-bold py-3 px-3 rounded-2xl shadow border-2 border-violet-300 flex items-center justify-center gap-2 whitespace-nowrap sm:col-span-2">
+                <button onclick="triggerImport()" class="bg-violet-600 hover:bg-violet-500 text-white text-lg font-bold py-3 px-3 rounded-xl shadow border border-violet-300 flex items-center justify-center gap-2 whitespace-nowrap sm:col-span-2">
                     📥 還原備份資料
                 </button>
-                <input type="file" id="importFile" accept=".json" class="hidden" onchange="importBackup(event)">
+                <input type="file" id="importFile" accept=".json,application/json,text/plain" class="hidden" onchange="importBackup(event)">
             </div>
         </section>
 
         <!-- 所有打卡紀錄清單管理 -->
-        <section class="bg-slate-900 border-4 border-purple-400 rounded-3xl p-5 shadow-2xl space-y-4">
-            <button onclick="toggleHistoryWarehouse()" class="w-full bg-purple-700 hover:bg-purple-600 text-white text-xl font-black py-4 px-4 rounded-2xl shadow-xl border-4 border-purple-300 flex items-center justify-between whitespace-nowrap">
+        <section class="bg-slate-900 border-2 border-purple-400/60 rounded-2xl p-4 shadow-xl space-y-4">
+            <button onclick="toggleHistoryWarehouse()" class="w-full bg-purple-700 hover:bg-purple-600 text-white text-lg sm:text-xl font-bold py-3 px-4 rounded-xl shadow-md border border-purple-300 flex items-center justify-between whitespace-nowrap">
                 <span>📦 詳細打卡紀錄列表</span>
-                <span id="warehouseToggleText" class="text-amber-300 text-lg">[ 展開 🔽 ]</span>
+                <span id="warehouseToggleText" class="text-amber-300">[ 展開 🔽 ]</span>
             </button>
             
-            <div id="historyWarehouseContainer" class="hidden space-y-4 pt-4 border-t-2 border-purple-800">
-                <div id="allRecordList" class="space-y-4">
-                    <!-- 紀錄選單清單渲染區域 -->
+            <div id="historyWarehouseContainer" class="hidden space-y-3 pt-3 border-t border-purple-900">
+                <div id="allRecordList" class="space-y-3">
                 </div>
             </div>
         </section>
 
-        <!-- 提示彈窗 -->
+        <!-- 修改景點名稱彈窗 -->
+        <div id="editModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+            <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+                <h3 class="text-xl font-black text-amber-300 text-center">
+                    ✏️ 修改打卡景點名稱
+                </h3>
+                <div id="editRecordTimeHint" class="text-sm text-cyan-300 text-center"></div>
+                <div>
+                    <input type="text" id="editNameInput" placeholder="請輸入新的景點名稱或說明..." onkeydown="handleEditKeydown(event)" class="w-full bg-slate-950 text-white border-2 border-amber-400/80 rounded-xl p-3 text-xl placeholder-slate-500 focus:outline-none">
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="closeEditModal()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-lg font-bold py-3 rounded-xl shadow-lg border border-slate-500">
+                        取消
+                    </button>
+                    <button onclick="saveEditedName()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-lg font-black py-3 rounded-xl shadow-lg border border-emerald-400">
+                        儲存修改 ✅
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 彈窗與二次確認 -->
         <div id="msgModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-            <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
-                <p id="msgText" class="text-2xl font-bold text-amber-300 mb-6 whitespace-pre-line"></p>
-                <button onclick="closeModal()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-2xl font-black py-4 rounded-2xl shadow-lg border-2 border-emerald-400">
+            <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl p-6 max-w-md w-full text-center shadow-2xl">
+                <p id="msgText" class="text-xl font-bold text-amber-300 mb-6 whitespace-pre-line"></p>
+                <button onclick="closeModal()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xl font-black py-3 rounded-xl shadow-lg border border-emerald-400">
                     確定知道了 👍
                 </button>
             </div>
         </div>
 
-        <!-- 編輯名稱彈窗 -->
-        <div id="editModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-            <div class="bg-slate-900 border-4 border-cyan-400 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl space-y-5">
-                <p class="text-2xl font-bold text-cyan-300">✏️ 修改駐點名稱</p>
-                <input type="text" id="editDescInput" class="w-full bg-slate-950 text-white border-4 border-amber-400 rounded-2xl p-4 text-xl focus:outline-none" placeholder="請輸入新的駐點名稱...">
-                <div class="flex gap-4">
-                    <button onclick="closeEditModal()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-xl font-bold py-4 rounded-2xl shadow-lg border-2 border-slate-500">
-                        取消
-                    </button>
-                    <button onclick="saveEditRecord()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xl font-bold py-4 rounded-2xl shadow-lg border-2 border-emerald-400">
-                        儲存修改 💾
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- 刪除二次確認彈窗 -->
         <div id="deleteModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-            <div class="bg-slate-900 border-4 border-rose-500 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl space-y-6">
-                <p class="text-2xl font-bold text-rose-300">⚠️ 請問確定要刪除這筆回憶紀錄嗎？</p>
-                <p id="deleteTargetName" class="text-xl font-bold text-amber-200"></p>
+            <div class="bg-slate-900 border-2 border-rose-500 rounded-2xl p-6 max-w-md w-full text-center shadow-2xl space-y-6">
+                <p class="text-xl font-bold text-rose-300">⚠️ 請問確定要刪除這筆回憶紀錄嗎？</p>
                 <div class="flex gap-4">
-                    <button onclick="closeDeleteModal()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-xl font-bold py-4 rounded-2xl shadow-lg border-2 border-slate-500">
+                    <button onclick="closeDeleteModal()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-lg font-bold py-3 rounded-xl shadow-lg border border-slate-500">
                         取消
                     </button>
-                    <button id="confirmDeleteBtn" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white text-xl font-bold py-4 rounded-2xl shadow-lg border-2 border-rose-400">
+                    <button id="confirmDeleteBtn" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white text-lg font-bold py-3 rounded-xl shadow-lg border border-rose-400">
                         確定刪除 🗑️
                     </button>
                 </div>
             </div>
         </div>
 
-        <footer class="text-center text-slate-400 text-base pb-8">
-            <p>❤️ 專為旅遊設計的安心足跡紀錄系統</p>
+        <footer class="text-center text-slate-400 text-base pb-8 pt-2 flex items-center justify-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-teal-400"></span>
+            <p>專為旅遊設計的安心足跡紀錄系統</p>
         </footer>
     </div>
 
@@ -250,47 +475,669 @@
         let pendingDeleteIndex = null;
         let pendingEditIndex = null;
         let map = null;
-        let myMarker = null;
-        let targetMarker = null;
-        let routeLine = null;
+        let mapMarker = null;
+        let isMapPickMode = false;
+        let exifrFallbackTried = false;
+        let poiSearchToken = 0;
 
-        window.onload = function() {
-            initMap();
-            loadData();
-            getGPSLocation(true);
+        // 重要景點與商家標籤中文化對照表
+        const OSM_CATEGORY_ZH = {
+            attraction: "景點",
+            viewpoint: "觀景台",
+            museum: "博物館",
+            theme_park: "樂園",
+            zoo: "動物園",
+            aquarium: "水族館",
+            gallery: "美術館",
+            artwork: "地標藝術",
+            information: "遊客中心",
+            hotel: "飯店",
+            guest_house: "民宿",
+            camp_site: "露營區",
+            monument: "紀念碑",
+            memorial: "紀念館",
+            castle: "城堡/古蹟",
+            ruins: "遺跡",
+            archaeological_site: "古蹟",
+            wayside_shrine: "神社/祠堂",
+            park: "公園",
+            garden: "花園",
+            nature_reserve: "保護區",
+            playground: "遊憩區",
+            station: "車站",
+            halt: "車站",
+            tram_stop: "電車站",
+            subway_entrance: "地鐵站",
+            ferry_terminal: "碼頭",
+            restaurant: "餐廳",
+            cafe: "咖啡廳",
+            fast_food: "小吃/速食",
+            food_court: "美食街",
+            ice_cream: "冰品",
+            place_of_worship: "寺廟/神社",
+            marketplace: "市場",
+            supermarket: "超市",
+            convenience: "超商",
+            bakery: "烘焙坊",
+            souvenir: "伴手禮",
+            gift: "禮品店",
+            mall: "購物中心",
+            department_store: "百貨",
+            tea: "茶行/茶飲",
+            coffee: "咖啡店"
         };
 
-        window.addEventListener('resize', function() {
-            if (map) {
-                map.invalidateSize();
+        function formatCategoryLabel(rawTag) {
+            if (!rawTag) return "地標";
+            const key = String(rawTag).toLowerCase();
+            return OSM_CATEGORY_ZH[key] || rawTag;
+        }
+
+        function loadExifrFallback() {
+            if (exifrFallbackTried) return;
+            exifrFallbackTried = true;
+            const fallback = document.createElement('script');
+            fallback.src = "https://unpkg.com/exifr/dist/full.umd.js";
+            document.head.appendChild(fallback);
+        }
+
+        function generateAppIconsFromSvg() {
+            try {
+                const svgEl = document.getElementById('brandLogoSvg');
+                if (!svgEl) return;
+                const serializer = new XMLSerializer();
+                const svgStr = serializer.serializeToString(svgEl);
+                const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(svgBlob);
+
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 180;
+                    canvas.height = 180;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, 180, 180);
+
+                    const pngDataUrl = canvas.toDataURL('image/png');
+                    const appleIcon = document.getElementById('appleTouchIcon');
+                    const favIcon = document.getElementById('faviconIcon');
+                    if (appleIcon) appleIcon.href = pngDataUrl;
+                    if (favIcon) favIcon.href = pngDataUrl;
+
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            } catch (e) {
+                console.log("產生主畫面圖示略過", e);
             }
-        });
+        }
+
+        window.onload = function() {
+            generateAppIconsFromSvg();
+            initMap();
+            loadData();
+            setDefaultRetroDateTime();
+        };
 
         function initMap() {
             map = L.map('map').setView([22.6273, 120.3014], 13);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; Leaflet | &copy; OpenStreetMap'
             }).addTo(map);
-        }
 
-        function createMyIcon() {
-            return L.divIcon({
-                className: 'custom-pin-wrapper',
-                html: '<div class="pin-me">我</div>',
-                iconSize: [34, 34],
-                iconAnchor: [17, 17],
-                popupAnchor: [0, -18]
+            map.on('click', function(e) {
+                if (!isMapPickMode) return;
+                const lat = Number(e.latlng.lat.toFixed(6));
+                const lng = Number(e.latlng.lng.toFixed(6));
+                document.getElementById('retroLat').value = lat;
+                document.getElementById('retroLng').value = lng;
+
+                if (mapMarker) map.removeLayer(mapMarker);
+                mapMarker = L.marker([lat, lng]).addTo(map)
+                    .bindPopup(`📌 補登選取位置<br>${lat}, ${lng}`)
+                    .openPopup();
+
+                toggleMapPickMode(false);
+                searchNearbyHybrid(300, false, lat, lng);
+                showModal(`✅ 已從地圖抓取座標！\n緯度: ${lat}, 經度: ${lng}\n正在秒搜附近重要景點與商家...`);
             });
         }
 
-        function createTargetIcon() {
-            return L.divIcon({
-                className: 'custom-pin-wrapper',
-                html: '<div class="pin-target"><span>📍</span></div>',
-                iconSize: [38, 38],
-                iconAnchor: [19, 38],
-                popupAnchor: [0, -36]
+        function switchMode(mode) {
+            const liveSec = document.getElementById('liveCheckInSection');
+            const retroSec = document.getElementById('retroCheckInSection');
+            const liveBtn = document.getElementById('tabLiveBtn');
+            const retroBtn = document.getElementById('tabRetroBtn');
+
+            if (mode === 'live') {
+                liveSec.classList.remove('hidden');
+                retroSec.classList.add('hidden');
+                liveBtn.className = "bg-blue-600 text-white text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-blue-300 shadow transition-all";
+                retroBtn.className = "bg-slate-800 hover:bg-slate-700 text-slate-300 text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-transparent transition-all";
+                if (isMapPickMode) toggleMapPickMode(false);
+            } else {
+                liveSec.classList.add('hidden');
+                retroSec.classList.remove('hidden');
+                retroBtn.className = "bg-amber-600 text-white text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-amber-300 shadow transition-all";
+                liveBtn.className = "bg-slate-800 hover:bg-slate-700 text-slate-300 text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-transparent transition-all";
+            }
+            if (map) {
+                setTimeout(() => { map.invalidateSize(); }, 120);
+            }
+        }
+
+        function setDefaultRetroDateTime() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            const localISOTime = (new Date(now - offset)).toISOString().slice(0, 16);
+            document.getElementById('retroDateTime').value = localISOTime;
+        }
+
+        function toggleMapPickMode(forceState) {
+            isMapPickMode = (typeof forceState === 'boolean') ? forceState : !isMapPickMode;
+            const btn = document.getElementById('mapPickToggleBtn');
+            const banner = document.getElementById('mapPickBanner');
+            const mapEl = document.getElementById('map');
+
+            if (isMapPickMode) {
+                btn.innerText = "❌ 取消地圖選點模式";
+                btn.classList.replace('bg-purple-700', 'bg-rose-700');
+                banner.classList.remove('hidden');
+                mapEl.style.cursor = "crosshair";
+                document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+                btn.innerText = "📍 開啟「點擊下方地圖選點」模式";
+                btn.classList.replace('bg-rose-700', 'bg-purple-700');
+                banner.classList.add('hidden');
+                mapEl.style.cursor = "";
+            }
+        }
+
+        function triggerPhotoExif() {
+            document.getElementById('photoExifInput').click();
+        }
+
+        async function handlePhotoExif(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('exifStatus');
+            const fileSizeKB = (file.size / 1024).toFixed(0);
+            statusEl.innerHTML = `<span class="animate-spin-custom">⏳</span> 正在分析照片（${escapeHtml(file.name)}，${fileSizeKB} KB）...`;
+
+            if (typeof exifr === 'undefined') {
+                const reason = "EXIF 解析元件尚未載入完成（可能是網路連線或擋廣告外掛阻擋 CDN）。";
+                statusEl.innerHTML = `<span class="text-rose-400 font-bold">❌ ${reason}</span>`;
+                showModal(`❌ 照片解析失敗\n\n原因：${reason}\n建議：請重新整理網頁，或直接點選「📍 開啟點擊下方地圖選點模式」。`);
+                event.target.value = '';
+                return;
+            }
+
+            if (!file.size || file.size < 100) {
+                const reason = "選取的檔案大小異常或為空檔案。";
+                statusEl.innerHTML = `<span class="text-rose-400 font-bold">❌ ${reason}</span>`;
+                showModal(`❌ 照片解析失敗\n\n原因：${reason}`);
+                event.target.value = '';
+                return;
+            }
+
+            let gpsData = null;
+            let metaData = null;
+            let gpsErr = null;
+            let metaErr = null;
+
+            try {
+                gpsData = await exifr.gps(file);
+            } catch (e) {
+                gpsErr = e?.message || String(e);
+            }
+
+            try {
+                metaData = await exifr.parse(file, {
+                    pick: ['DateTimeOriginal', 'CreateDate', 'ModifyDate', 'GPSLatitude', 'GPSLongitude'],
+                    gps: true
+                });
+            } catch (e) {
+                metaErr = e?.message || String(e);
+            }
+
+            let foundTime = false;
+            const rawDate = metaData?.DateTimeOriginal || metaData?.CreateDate || metaData?.ModifyDate;
+            if (rawDate) {
+                const d = new Date(rawDate);
+                if (!isNaN(d.getTime())) {
+                    const offset = d.getTimezoneOffset() * 60000;
+                    const localISO = (new Date(d - offset)).toISOString().slice(0, 16);
+                    document.getElementById('retroDateTime').value = localISO;
+                    foundTime = true;
+                }
+            }
+
+            let lat = null;
+            let lng = null;
+            if (gpsData && typeof gpsData.latitude === 'number' && typeof gpsData.longitude === 'number') {
+                lat = Number(gpsData.latitude.toFixed(6));
+                lng = Number(gpsData.longitude.toFixed(6));
+            } else if (metaData && typeof metaData.latitude === 'number' && typeof metaData.longitude === 'number') {
+                lat = Number(metaData.latitude.toFixed(6));
+                lng = Number(metaData.longitude.toFixed(6));
+            }
+
+            const foundGps = (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng));
+            if (foundGps) {
+                document.getElementById('retroLat').value = lat;
+                document.getElementById('retroLng').value = lng;
+                previewRetroOnMap();
+                searchNearbyHybrid(300, false, lat, lng);
+            } else {
+                resetNearbyPoiUi("此照片未包含 GPS 座標，請改用手動輸入景點名稱，或先指定座標。");
+            }
+
+            if (foundGps && foundTime) {
+                statusEl.innerHTML = `<span class="text-emerald-400 font-bold">✅ 成功提取「拍攝時間」與「GPS 座標」（${lat}, ${lng}），正秒搜附近重要景點...</span>`;
+                showModal(`📷 照片定位提取成功！\n\n已自動帶入：\n• 拍攝時間\n• 座標：${lat}, ${lng}\n\n系統正在秒搜附近重要景點、車站與知名店家，您可直接從下拉選單挑選或手動輸入。`);
+            } else if (foundTime && !foundGps) {
+                const detail = gpsErr
+                    ? `解析 GPS 時發生錯誤（${gpsErr}），可能是 HEIC 格式在目前瀏覽器受限。`
+                    : "這張照片檔案內沒有 GPS 經緯度資料（可能拍照時在室內/無定位、從 LINE 轉傳被移除定位，或選照片時「選項 → 位置」未開啟）。";
+                statusEl.innerHTML = `<span class="text-amber-300 font-bold">⚠️ 已帶入照片時間，但無 GPS 座標。</span><br><span class="text-xs text-slate-300">${escapeHtml(detail)}</span>`;
+                showModal(`⚠️ 已帶入照片時間，但未取得 GPS 座標\n\n原因：${detail}\n\n解法：請點選「📍 開啟點擊下方地圖選點模式」，直接在下方地圖點選位置即可補齊！`);
+            } else if (!foundTime && foundGps) {
+                const detail = metaErr ? `讀取日期標籤失敗（${metaErr}）` : "照片未記錄原始拍攝日期時間，已保留目前選擇的日期時間。";
+                statusEl.innerHTML = `<span class="text-emerald-300 font-bold">✅ 已帶入 GPS 座標（${lat}, ${lng}），正秒搜附近重要景點...</span><br><span class="text-xs text-slate-300">${escapeHtml(detail)}</span>`;
+                showModal(`✅ 已帶入 GPS 座標（${lat}, ${lng}）\n\n提醒：${detail} 請確認上方「當時抵達的日期與時間」是否正確。`);
+            } else {
+                const techReason = (gpsErr || metaErr)
+                    ? `格式解析錯誤（${gpsErr || metaErr}）。`
+                    : "照片中找不到 EXIF 拍攝時間與 GPS 定位資料（常見於通訊軟體下載圖、螢幕截圖，或 iPhone 選取照片時未勾選「位置」）。";
+                statusEl.innerHTML = `<span class="text-rose-400 font-bold">❌ 無法從照片自動提取時間與座標。</span><br><span class="text-xs text-slate-300">${escapeHtml(techReason)}</span>`;
+                showModal(`❌ 照片自動定位失敗\n\n原因：${techReason}\n\n建議做法：\n1. 在 iPhone「照片」App 點開該照片按 (i) 確認是否有地點\n2. 選照片時確認「選項 → 位置」已開啟\n3. 或直接點選「📍 開啟點擊下方地圖選點模式」手動選點`);
+            }
+
+            event.target.value = '';
+        }
+
+        function resetNearbyPoiUi(message) {
+            const selectEl = document.getElementById('nearbyPoiSelect');
+            const statusEl = document.getElementById('nearbyPoiStatus');
+            const quickBtn = document.getElementById('quickPoiBtn');
+            const deepBtn = document.getElementById('deepPoiBtn');
+            const widenBtn = document.getElementById('widenPoiBtn');
+            selectEl.innerHTML = '';
+            selectEl.classList.add('hidden');
+            quickBtn.classList.add('hidden');
+            deepBtn.classList.add('hidden');
+            widenBtn.classList.add('hidden');
+            if (message) {
+                statusEl.innerHTML = `<span class="text-slate-400">${escapeHtml(message)}</span>`;
+            }
+        }
+
+        function onRetroCoordManualChange() {
+            previewRetroOnMap();
+            const lat = parseFloat(document.getElementById('retroLat').value);
+            const lng = parseFloat(document.getElementById('retroLng').value);
+            if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                searchNearbyHybrid(300, false, lat, lng);
+            }
+        }
+
+        async function fetchPhotonNearby(lat, lng, maxDistMeters = 500) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3800);
+            try {
+                const url = `https://photon.komoot.io/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&limit=18&radius=1`;
+                const res = await fetch(url, {
+                    headers: { "Accept": "application/json" },
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+                if (!res.ok) return [];
+                const data = await res.json();
+                const features = Array.isArray(data?.features) ? data.features : [];
+                const results = [];
+
+                for (const f of features) {
+                    const props = f.properties || {};
+                    const name = (props.name || "").trim();
+                    if (!name) continue;
+
+                    const osmKey = props.osm_key || "";
+                    const osmVal = props.osm_value || "";
+                    const type = props.type || "";
+                    if (type === "street" || type === "city" || type === "district" || type === "county" || type === "state" || type === "country") {
+                        continue;
+                    }
+
+                    const coords = f.geometry?.coordinates;
+                    let distMeters = null;
+                    if (Array.isArray(coords) && coords.length >= 2) {
+                        distMeters = Math.round(calculateDistance(lat, lng, coords[1], coords[0]) * 1000);
+                    }
+                    if (distMeters !== null && distMeters > maxDistMeters) continue;
+
+                    results.push({
+                        name: name,
+                        category: formatCategoryLabel(osmVal || osmKey || "地標"),
+                        dist: distMeters ?? 999,
+                        source: "Photon"
+                    });
+                }
+                return results;
+            } catch (e) {
+                clearTimeout(timeoutId);
+                return [];
+            }
+        }
+
+        async function fetchOverpassFocused(radiusMeters, lat, lng) {
+            const endpoints = [
+                { name: "Overpass DE", url: "https://overpass-api.de/api/interpreter" },
+                { name: "Overpass Kumi", url: "https://overpass.kumi.systems/api/interpreter" },
+                { name: "Overpass VK", url: "https://maps.mail.ru/osm/tools/overpass/api/interpreter" }
+            ];
+
+            const query = `[out:json][timeout:5];(nwr(around:${radiusMeters},${lat},${lng})["name"]["tourism"];nwr(around:${radiusMeters},${lat},${lng})["name"]["historic"];nwr(around:${radiusMeters},${lat},${lng})["name"]["railway"~"station|halt|tram_stop|subway_entrance"];nwr(around:${radiusMeters},${lat},${lng})["name"]["amenity"~"restaurant|cafe|fast_food|food_court|place_of_worship|marketplace|ferry_terminal"];nwr(around:${radiusMeters},${lat},${lng})["name"]["shop"~"supermarket|convenience|bakery|souvenir|gift|mall|department_store|tea|coffee"];nwr(around:${radiusMeters},${lat},${lng})["name"]["leisure"~"park|garden|nature_reserve"];);out center 30;`;
+
+            for (const ep of endpoints) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 4200);
+                try {
+                    const res = await fetch(ep.url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                        body: "data=" + encodeURIComponent(query),
+                        signal: controller.signal
+                    });
+                    clearTimeout(timeoutId);
+                    if (!res.ok) continue;
+
+                    const data = await res.json();
+                    const elements = Array.isArray(data?.elements) ? data.elements : [];
+                    const results = [];
+
+                    for (const el of elements) {
+                        const tags = el.tags || {};
+                        const rawName = (tags["name:zh-Hant"] || tags["name:zh"] || tags.name || "").trim();
+                        if (!rawName) continue;
+
+                        const pLat = typeof el.lat === 'number' ? el.lat : el.center?.lat;
+                        const pLng = typeof el.lon === 'number' ? el.lon : el.center?.lon;
+                        const distMeters = (typeof pLat === 'number' && typeof pLng === 'number')
+                            ? Math.round(calculateDistance(lat, lng, pLat, pLng) * 1000)
+                            : null;
+
+                        if (distMeters !== null && distMeters > radiusMeters + 50) continue;
+
+                        const rawCat = tags.tourism || tags.historic || tags.railway || tags.amenity || tags.shop || tags.leisure || "景點";
+                        results.push({
+                            name: rawName,
+                            category: formatCategoryLabel(rawCat),
+                            dist: distMeters ?? 999,
+                            source: ep.name
+                        });
+                    }
+                    return { items: results, sourceName: ep.name, ok: true };
+                } catch (err) {
+                    clearTimeout(timeoutId);
+                }
+            }
+            return { items: [], sourceName: "Overpass", ok: false };
+        }
+
+        async function fetchNominatimFallback(lat, lng) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4000);
+            try {
+                const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1&accept-language=zh-TW,ja,en`;
+                const res = await fetch(url, {
+                    headers: { "Accept": "application/json" },
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+                if (!res.ok) return null;
+                const info = await res.json();
+                const addr = info?.address || {};
+                const name = (info?.name || addr.tourism || addr.amenity || addr.shop || addr.building || addr.road || addr.suburb || "").trim();
+                return name || null;
+            } catch (e) {
+                clearTimeout(timeoutId);
+                return null;
+            }
+        }
+
+        function mergeAndDedupePlaces(listA, listB) {
+            const mapByName = new Map();
+            [...listA, ...listB].forEach(item => {
+                const key = item.name.toLowerCase();
+                if (!mapByName.has(key)) {
+                    mapByName.set(key, { ...item });
+                } else {
+                    const prev = mapByName.get(key);
+                    if (item.dist < prev.dist) prev.dist = item.dist;
+                }
             });
+            return Array.from(mapByName.values()).sort((a, b) => a.dist - b.dist).slice(0, 25);
+        }
+
+        async function searchNearbyHybrid(radiusMeters = 300, forceDeepOverpass = false, givenLat, givenLng) {
+            const lat = (typeof givenLat === 'number') ? givenLat : parseFloat(document.getElementById('retroLat').value);
+            const lng = (typeof givenLng === 'number') ? givenLng : parseFloat(document.getElementById('retroLng').value);
+
+            const selectEl = document.getElementById('nearbyPoiSelect');
+            const statusEl = document.getElementById('nearbyPoiStatus');
+            const quickBtn = document.getElementById('quickPoiBtn');
+            const deepBtn = document.getElementById('deepPoiBtn');
+            const widenBtn = document.getElementById('widenPoiBtn');
+
+            if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                resetNearbyPoiUi("請先取得或輸入有效的經緯度座標。");
+                return;
+            }
+
+            const token = ++poiSearchToken;
+            quickBtn.classList.remove('hidden');
+            deepBtn.classList.remove('hidden');
+            widenBtn.classList.remove('hidden');
+            selectEl.classList.add('hidden');
+
+            statusEl.innerHTML = `<span class="animate-spin-custom">⚡</span> 正在秒搜（${lat.toFixed(5)}, ${lng.toFixed(5)}）附近重要景點與地標...`;
+
+            const photonItems = await fetchPhotonNearby(lat, lng, Math.max(radiusMeters, 450));
+            if (token !== poiSearchToken) return;
+
+            let combined = mergeAndDedupePlaces(photonItems, []);
+            let usedSources = photonItems.length > 0 ? ["Photon 秒搜"] : [];
+            let overpassTimedOut = false;
+
+            if (forceDeepOverpass || combined.length < 3) {
+                statusEl.innerHTML = `<span class="animate-spin-custom">🔍</span> ${combined.length > 0 ? `已先抓到 ${combined.length} 筆地標，` : ""}正補抓 ${radiusMeters}m 內重要景點與店家...`;
+                const ovRes = await fetchOverpassFocused(radiusMeters, lat, lng);
+                if (token !== poiSearchToken) return;
+
+                if (ovRes.ok) {
+                    combined = mergeAndDedupePlaces(combined, ovRes.items);
+                    if (ovRes.items.length > 0) usedSources.push(ovRes.sourceName);
+                } else {
+                    overpassTimedOut = true;
+                }
+            }
+
+            if (combined.length === 0) {
+                const reverseName = await fetchNominatimFallback(lat, lng);
+                if (token !== poiSearchToken) return;
+
+                selectEl.innerHTML = '';
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = "";
+                defaultOpt.text = reverseName
+                    ? `▼ ${radiusMeters}m 內無獨立景點，提供 1 筆地名參考...`
+                    : `▼ ${radiusMeters}m 內無景點資料，請改用手動輸入...`;
+                selectEl.add(defaultOpt);
+
+                if (reverseName) {
+                    const refOpt = document.createElement('option');
+                    refOpt.value = reverseName;
+                    refOpt.text = `🗺️ ${reverseName}（地圖地名參考）`;
+                    selectEl.add(refOpt);
+                }
+
+                const manualOpt = document.createElement('option');
+                manualOpt.value = "__MANUAL__";
+                manualOpt.text = "✍️ 改用手動輸入景點名稱...";
+                selectEl.add(manualOpt);
+
+                selectEl.classList.remove('hidden');
+                const timeoutHint = overpassTimedOut ? "（細節伺服器忙碌，已自動切換快速備援）" : "";
+                statusEl.innerHTML = `<span class="text-amber-300 font-bold">ℹ️ ${radiusMeters} 公尺內無獨立景點標記</span>${timeoutHint}，${reverseName ? "已提供地名參考，" : ""}可點「🔍 擴大 1000m」或直接手動輸入。`;
+                return;
+            }
+
+            selectEl.innerHTML = '';
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = "";
+            defaultOpt.text = `▼ 精選 ${combined.length} 處附近重要景點／商家，點此選取...`;
+            selectEl.add(defaultOpt);
+
+            combined.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.name;
+                const distText = item.dist < 999 ? `約 ${item.dist}m` : "附近";
+                opt.text = `📍 ${item.name}（${distText}・${item.category}）`;
+                selectEl.add(opt);
+            });
+
+            const manualOpt = document.createElement('option');
+            manualOpt.value = "__MANUAL__";
+            manualOpt.text = "✍️ 找不到想要的名稱，改用手動輸入...";
+            selectEl.add(manualOpt);
+
+            selectEl.classList.remove('hidden');
+            const srcLabel = usedSources.length > 0 ? usedSources.join(" + ") : "Photon 秒搜";
+            const extraTip = (!forceDeepOverpass && !overpassTimedOut) ? "；若需更多巷弄小店可點「✨ 深度補抓小店」" : "";
+            statusEl.innerHTML = `<span class="text-emerald-400 font-bold">✅ 已精選 ${combined.length} 筆重要景點／商家</span>（${escapeHtml(srcLabel)}）${extraTip}。`;
+        }
+
+        function onNearbyPoiSelectChange() {
+            const selectEl = document.getElementById('nearbyPoiSelect');
+            const descInput = document.getElementById('retroDesc');
+            const val = selectEl.value;
+
+            if (!val) return;
+            if (val === "__MANUAL__") {
+                descInput.value = '';
+                descInput.focus();
+                return;
+            }
+
+            descInput.value = val;
+        }
+
+        function parseLocationInput() {
+            const raw = document.getElementById('gmapsUrlInput').value.trim();
+            if (!raw) {
+                showModal("請先貼上 Google 地圖網址或經緯度（例如 22.6273, 120.3014）！");
+                return;
+            }
+
+            let match = raw.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/);
+            if (!match) {
+                const d3 = raw.match(/!3d(-?\d{1,3}\.\d+)/);
+                const d4 = raw.match(/!4d(-?\d{1,3}\.\d+)/);
+                if (d3 && d4) match = [null, d3[1], d4[1]];
+            }
+            if (!match) {
+                match = raw.match(/(-?\d{1,3}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/);
+            }
+
+            if (match) {
+                const lat = Number(parseFloat(match[1]).toFixed(6));
+                const lng = Number(parseFloat(match[2]).toFixed(6));
+                if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                    document.getElementById('retroLat').value = lat;
+                    document.getElementById('retroLng').value = lng;
+                    previewRetroOnMap();
+                    searchNearbyHybrid(300, false, lat, lng);
+                    showModal(`✅ 成功解析座標！\n緯度: ${lat}, 經度: ${lng}\n正在秒搜附近重要景點與商家...`);
+                    return;
+                }
+            }
+            showModal("❌ 無法從文字中辨識經緯度！\n提示：如果是短網址（maps.app.goo.gl），請在瀏覽器打開後複製完整網址，或直接使用「點擊地圖選點」。");
+        }
+
+        function previewRetroOnMap() {
+            const lat = parseFloat(document.getElementById('retroLat').value);
+            const lng = parseFloat(document.getElementById('retroLng').value);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                map.setView([lat, lng], 16);
+                if (mapMarker) map.removeLayer(mapMarker);
+                mapMarker = L.marker([lat, lng]).addTo(map)
+                    .bindPopup(`🕰️ 預覽補登位置<br>${lat}, ${lng}`)
+                    .openPopup();
+            }
+        }
+
+        function saveRetroCheckIn() {
+            const dtVal = document.getElementById('retroDateTime').value;
+            const lat = parseFloat(document.getElementById('retroLat').value);
+            const lng = parseFloat(document.getElementById('retroLng').value);
+            const desc = document.getElementById('retroDesc').value.trim();
+
+            if (!dtVal) {
+                showModal("請選擇當時抵達的日期與時間！");
+                return;
+            }
+            if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                showModal("請先透過「照片讀取」、「地圖點擊選點」或「解析網址」取得正確的經緯度座標！");
+                return;
+            }
+            if (!desc) {
+                showModal("請從下拉選單挑選或手動輸入景點名稱！");
+                document.getElementById('retroDesc').focus();
+                return;
+            }
+
+            const dateObj = new Date(dtVal);
+            if (isNaN(dateObj.getTime())) {
+                showModal("日期時間格式不正確，請重新選擇！");
+                return;
+            }
+
+            const now = new Date();
+            const yearPrefix = (dateObj.getFullYear() !== now.getFullYear()) ? `${dateObj.getFullYear()}/` : "";
+            const timeString = `${yearPrefix}${dateObj.getMonth()+1}/${dateObj.getDate()} ${String(dateObj.getHours()).padStart(2,'0')}:${String(dateObj.getMinutes()).padStart(2,'0')}`;
+
+            const retroRecord = {
+                id: Date.now(),
+                desc: desc,
+                lat: lat,
+                lng: lng,
+                time: timeString,
+                timestamp: dateObj.getTime(),
+                isRetro: true
+            };
+
+            allRecords.push(retroRecord);
+            allRecords.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+            saveData();
+            updateDropdownAndMap();
+            renderRecordList();
+
+            const insertedIdx = allRecords.findIndex(r => r.id === retroRecord.id);
+            if (insertedIdx !== -1) {
+                document.getElementById('locationSelect').value = insertedIdx;
+                onSelectLocationChange();
+            }
+
+            document.getElementById('retroDesc').value = '';
+            document.getElementById('retroLat').value = '';
+            document.getElementById('retroLng').value = '';
+            document.getElementById('gmapsUrlInput').value = '';
+            resetNearbyPoiUi("取得 GPS 座標後，將優先秒抓附近重要景點、車站與知名店家；若需巷弄小店可點「✨ 深度補抓小店」。");
+            document.getElementById('exifStatus').innerText = '支援 iPhone / Android 含定位資訊之原始照片（選照片時請確認「選項 → 位置」已開啟）';
+
+            showModal("🎉 回憶補登成功！已自動依日期時間順序排入足跡清單！");
         }
 
         function showModal(text) {
@@ -306,28 +1153,19 @@
             try {
                 const saved = localStorage.getItem('senior_travel_all_records');
                 if (saved) {
-                    const parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed)) {
-                        allRecords = parsed;
-                    }
+                    allRecords = JSON.parse(saved);
                 } else {
                     const oldLatest = localStorage.getItem('senior_travel_latest');
                     const oldHistory = localStorage.getItem('senior_travel_history');
                     let temp = [];
-                    if (oldLatest) {
-                        const p1 = JSON.parse(oldLatest);
-                        if (Array.isArray(p1)) temp = temp.concat(p1);
-                    }
-                    if (oldHistory) {
-                        const p2 = JSON.parse(oldHistory);
-                        if (Array.isArray(p2)) temp = temp.concat(p2);
-                    }
+                    if (oldLatest) temp = temp.concat(JSON.parse(oldLatest));
+                    if (oldHistory) temp = temp.concat(JSON.parse(oldHistory));
                     if (temp.length > 0) allRecords = temp;
                 }
             } catch (e) {
                 console.error("載入資料失敗", e);
             }
-            updateDropdownAndMap(0);
+            updateDropdownAndMap();
             renderRecordList();
         }
 
@@ -336,100 +1174,39 @@
                 localStorage.setItem('senior_travel_all_records', JSON.stringify(allRecords));
             } catch (e) {
                 console.error("儲存資料失敗", e);
-                showModal("⚠️ 瀏覽器儲存空間不足，建議立即點擊「備份回憶資料」下載保存！");
             }
         }
 
-        function updateDropdownAndMap(preferredIndex) {
-            if (preferredIndex === undefined) preferredIndex = null;
+        function updateDropdownAndMap(keepSelectedIndex = false) {
             const selectEl = document.getElementById('locationSelect');
-            const countBadge = document.getElementById('recordCountBadge');
-            const navBtn = document.getElementById('navGoBtn');
-
-            const prevIndex = preferredIndex !== null
-                ? preferredIndex
-                : (selectEl.value !== "" ? parseInt(selectEl.value, 10) : 0);
-
+            const prevIdx = selectEl.value;
             selectEl.innerHTML = '';
-            countBadge.innerText = '共 ' + allRecords.length + ' 筆';
 
             if (allRecords.length === 0) {
                 const option = document.createElement('option');
                 option.text = "⚠️ 尚未有打卡駐點紀錄";
                 option.value = "";
                 selectEl.add(option);
-
-                document.getElementById('targetDistance').innerText = "距離目標：尚無紀錄";
-                navBtn.href = "#";
-                navBtn.classList.add('opacity-60');
-
-                updateMapMarkers(null, null, "", "");
+                document.getElementById('targetDistance').innerText = "-- 公里";
+                document.getElementById('navGoBtn').href = "#";
                 return;
             }
 
-            navBtn.classList.remove('opacity-60');
-
-            allRecords.forEach(function(item, index) {
+            allRecords.forEach((item, index) => {
                 const option = document.createElement('option');
                 const isLatest = (index === 0) ? "【最新】" : "";
-                option.text = "📍 " + isLatest + " " + item.desc + " (" + item.time + ")";
+                const retroTag = item.isRetro ? "[補登]" : "";
+                option.text = `📍 ${isLatest}${retroTag} ${item.desc} (${item.time})`;
                 option.value = index;
                 selectEl.add(option);
             });
 
-            const safeIndex = Math.min(Math.max(0, prevIndex), allRecords.length - 1);
-            selectEl.selectedIndex = safeIndex;
+            if (keepSelectedIndex && prevIdx !== "" && allRecords[prevIdx]) {
+                selectEl.value = prevIdx;
+            } else {
+                selectEl.selectedIndex = 0;
+            }
             onSelectLocationChange();
-        }
-
-        function handleNavClick(event) {
-            const selectEl = document.getElementById('locationSelect');
-            const idx = selectEl.value;
-            if (idx === "" || !allRecords[idx]) {
-                event.preventDefault();
-                showModal("⚠️ 目前尚未選擇任何打卡駐點，請先新增一筆打卡紀錄！");
-            }
-        }
-
-        function updateMapMarkers(targetLat, targetLng, targetDesc, targetTime) {
-            if (targetTime === undefined) targetTime = "";
-            if (myMarker) { map.removeLayer(myMarker); myMarker = null; }
-            if (targetMarker) { map.removeLayer(targetMarker); targetMarker = null; }
-            if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-
-            let groupLayers = [];
-
-            if (currentLat !== null && currentLng !== null) {
-                myMarker = L.marker([currentLat, currentLng], { icon: createMyIcon() })
-                    .addTo(map)
-                    .bindPopup('🔵 您的目前位置<br><span style="font-size:0.9rem;color:#334155;">(' + currentLat.toFixed(4) + ', ' + currentLng.toFixed(4) + ')</span>');
-                groupLayers.push([currentLat, currentLng]);
-            }
-
-            if (targetLat !== null && targetLng !== null) {
-                const safeDesc = escapeHtml(targetDesc);
-                const timeLine = targetTime ? '<br><span style="font-size:0.9rem;color:#475569;">🕒 ' + escapeHtml(targetTime) + '</span>' : "";
-                targetMarker = L.marker([targetLat, targetLng], { icon: createTargetIcon() })
-                    .addTo(map)
-                    .bindPopup('🔴 目標駐點：' + safeDesc + timeLine)
-                    .openPopup();
-                groupLayers.push([targetLat, targetLng]);
-            }
-
-            if (currentLat !== null && currentLng !== null && targetLat !== null && targetLng !== null) {
-                routeLine = L.polyline(
-                    [[currentLat, currentLng], [targetLat, targetLng]],
-                    { color: '#2563eb', weight: 4, opacity: 0.85, dashArray: '10, 10' }
-                ).addTo(map);
-            }
-
-            map.invalidateSize();
-            if (groupLayers.length > 1) {
-                const bounds = L.latLngBounds(groupLayers);
-                map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
-            } else if (groupLayers.length === 1) {
-                map.setView(groupLayers[0], 16);
-            }
         }
 
         function onSelectLocationChange() {
@@ -441,18 +1218,19 @@
             const selected = allRecords[idx];
             const lat = selected.lat;
             const lng = selected.lng;
+            map.setView([lat, lng], 16);
 
-            document.getElementById('navGoBtn').href = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
-
-            updateDistanceDisplay(lat, lng);
-            updateMapMarkers(lat, lng, selected.desc, selected.time);
-        }
-
-        function formatDistanceText(distKm) {
-            if (distKm < 1) {
-                return Math.round(distKm * 1000) + ' 公尺';
+            if (mapMarker) {
+                map.removeLayer(mapMarker);
             }
-            return distKm.toFixed(2) + ' 公里';
+            const tag = selected.isRetro ? "🕰️ 回憶補登：" : "📍 駐點位置：";
+            mapMarker = L.marker([lat, lng]).addTo(map)
+                .bindPopup(`${tag}${escapeHtml(selected.desc)}<br><small>${escapeHtml(selected.time)}</small>`)
+                .openPopup();
+
+            document.getElementById('navGoBtn').href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+            updateDistanceDisplay(lat, lng);
+            setTimeout(() => { map.invalidateSize(); }, 150);
         }
 
         function updateDistanceDisplay(targetLat, targetLng) {
@@ -460,57 +1238,40 @@
             if (currentLat !== null && currentLng !== null) {
                 const dist = calculateDistance(currentLat, currentLng, targetLat, targetLng);
                 if (dist !== null) {
-                    distSpan.innerText = '距離目標：' + formatDistanceText(dist);
+                    if (dist < 1) {
+                        distSpan.innerText = `${(dist * 1000).toFixed(0)} 公尺`;
+                    } else {
+                        distSpan.innerText = `${dist.toFixed(2)} 公里`;
+                    }
                 }
             } else {
-                distSpan.innerText = "距離目標：尚未取得 GPS 定位";
+                distSpan.innerText = "尚未取得 GPS 定位";
             }
         }
 
-        function getGPSLocation(isSilent) {
-            if (isSilent === undefined) isSilent = false;
+        function getGPSLocation() {
             const statusDiv = document.getElementById('gpsStatus');
             if (!navigator.geolocation) {
                 statusDiv.innerHTML = "❌ 您的瀏覽器不支援 GPS 定位";
-                if (!isSilent) showModal("您的瀏覽器不支援 GPS 定位功能！");
+                showModal("您的瀏覽器不支援 GPS 定位功能！");
                 return;
             }
 
-            statusDiv.innerHTML = '<span class="animate-spin-custom">📡</span> 正在搜尋衛星定位中，請稍候...';
+            statusDiv.innerHTML = `<span class="animate-spin-custom">📡</span> 正在搜尋衛星定位中，請稍候...`;
             navigator.geolocation.getCurrentPosition(
-                function(position) {
+                (position) => {
                     currentLat = position.coords.latitude;
                     currentLng = position.coords.longitude;
-                    const acc = position.coords.accuracy ? ' (±' + Math.round(position.coords.accuracy) + 'm)' : "";
-                    statusDiv.innerHTML = '✅ 已成功取得定位！<br><span class="text-base text-slate-300">緯度: ' + currentLat.toFixed(4) + ', 經度: ' + currentLng.toFixed(4) + acc + '</span>';
-                    
-                    if (allRecords.length > 0) {
-                        onSelectLocationChange();
-                    } else {
-                        updateMapMarkers(null, null, "", "");
-                    }
-                    renderRecordList();
+                    statusDiv.innerHTML = `✅ 已成功取得定位！<br><span class="text-sm text-slate-300">緯度: ${currentLat.toFixed(4)}, 經度: ${currentLng.toFixed(4)}</span>`;
+                    onSelectLocationChange();
                 },
-                function(error) {
+                (error) => {
                     console.error(error);
-                    statusDiv.innerHTML = "⚠️ 尚未取得 GPS 定位，請點擊上方藍色按鈕重試";
-                    if (!isSilent) {
-                        showModal("無法取得 GPS 位置！請檢查手機是否已開啟定位並授權瀏覽器存取。");
-                    }
+                    statusDiv.innerHTML = "❌ 無法取得 GPS 位置，請確認手機定位已開啟";
+                    showModal("無法取得 GPS 位置！請檢查手機是否已授權瀏覽器存取定位。");
                 },
                 { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
-        }
-
-        function applyQuickTag(tag) {
-            const input = document.getElementById('locDesc');
-            const currentVal = input.value.trim();
-            if (!currentVal) {
-                input.value = tag + ' - ';
-            } else if (currentVal.indexOf(tag) !== 0) {
-                input.value = tag + ' - ' + currentVal;
-            }
-            input.focus();
         }
 
         function saveCheckIn() {
@@ -529,19 +1290,22 @@
             }
 
             const now = new Date();
-            const timeString = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            const timeString = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
 
             const newRecord = {
                 id: Date.now(),
                 desc: desc,
                 lat: currentLat,
                 lng: currentLng,
-                time: timeString
+                time: timeString,
+                timestamp: now.getTime(),
+                isRetro: false
             };
 
             allRecords.unshift(newRecord);
+            allRecords.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
             saveData();
-            updateDropdownAndMap(0);
+            updateDropdownAndMap();
             renderRecordList();
             descInput.value = '';
             showModal("🎉 打卡成功！最新駐點已更新！");
@@ -550,41 +1314,83 @@
         function renderRecordList() {
             const container = document.getElementById('allRecordList');
             if (allRecords.length === 0) {
-                container.innerHTML = '<div class="p-6 bg-slate-950 rounded-2xl text-center text-slate-400 text-xl">目前尚無歷史紀錄。</div>';
+                container.innerHTML = `<div class="p-4 bg-slate-950 rounded-xl text-center text-slate-400 text-lg">目前尚無歷史紀錄。</div>`;
                 return;
             }
 
-            container.innerHTML = allRecords.map(function(item, index) {
-                let distBadge = "";
-                if (currentLat !== null && currentLng !== null) {
-                    const d = calculateDistance(currentLat, currentLng, item.lat, item.lng);
-                    distBadge = '<div><span class="text-sm bg-emerald-950 text-emerald-300 px-3 py-1 rounded-xl border border-emerald-700 font-bold">📏 距今 ' + formatDistanceText(d) + '</span></div>';
-                }
-
-                const navUrl = 'https://www.google.com/maps/search/?api=1&query=' + item.lat + ',' + item.lng;
-
-                return '<div class="bg-slate-950 border-4 border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg">' +
-                    '<div class="flex justify-between items-start gap-2">' +
-                        '<h3 class="text-xl font-black text-amber-300 break-words">📌 ' + escapeHtml(item.desc) + '</h3>' +
-                        '<span class="text-sm bg-slate-900 text-cyan-300 px-3 py-1 rounded-xl border border-cyan-700 whitespace-nowrap shrink-0">' + escapeHtml(item.time) + '</span>' +
-                    '</div>' +
-                    distBadge +
-                    '<div class="grid grid-cols-2 gap-2 pt-2">' +
-                        '<button onclick="selectAndFocusMap(' + index + ')" class="bg-cyan-600 hover:bg-cyan-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-cyan-300 shadow whitespace-nowrap">' +
-                            '🗺️ 地圖定位' +
-                        '</button>' +
-                        '<a href="' + navUrl + '" target="_blank" rel="noopener noreferrer" class="btn-touch bg-emerald-600 hover:bg-emerald-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-emerald-300 shadow flex items-center justify-center whitespace-nowrap">' +
-                            '🚗 直接導航' +
-                        '</a>' +
-                        '<button onclick="openEditModal(' + index + ')" class="bg-amber-600 hover:bg-amber-500 text-white text-lg font-bold py-3 px-3 rounded-xl text-center border-2 border-amber-300 shadow whitespace-nowrap">' +
-                            '✏️ 修改名稱' +
-                        '</button>' +
-                        '<button onclick="confirmDeleteRecord(' + index + ')" class="bg-rose-700 hover:bg-rose-600 text-white text-lg font-bold py-3 px-3 rounded-xl border-2 border-rose-400 shadow whitespace-nowrap">' +
-                            '🗑️ 刪除紀錄' +
-                        '</button>' +
-                    '</div>' +
-                '</div>';
+            container.innerHTML = allRecords.map((item, index) => {
+                const retroBadge = item.isRetro 
+                    ? `<span class="text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-500/60 ml-1">🕰️ 補登</span>` 
+                    : "";
+                return `
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2 shadow">
+                        <div class="flex justify-between items-start gap-2">
+                            <h3 class="text-lg font-bold text-amber-300">📌 ${escapeHtml(item.desc)}${retroBadge}</h3>
+                            <span class="text-xs bg-slate-900 text-cyan-300 px-2 py-1 rounded-lg border border-cyan-800 whitespace-nowrap">${escapeHtml(item.time)}</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 pt-1">
+                            <button onclick="selectAndFocusMap(${index})" class="bg-cyan-600 hover:bg-cyan-500 text-white text-sm sm:text-base font-bold py-2.5 px-2 rounded-lg text-center border border-cyan-400 shadow whitespace-nowrap">
+                                🗺️ 定位
+                            </button>
+                            <button onclick="openEditModal(${index})" class="bg-amber-600 hover:bg-amber-500 text-white text-sm sm:text-base font-bold py-2.5 px-2 rounded-lg text-center border border-amber-300 shadow whitespace-nowrap">
+                                ✏️ 改名
+                            </button>
+                            <button onclick="confirmDeleteRecord(${index})" class="bg-rose-700 hover:bg-rose-600 text-white text-sm sm:text-base font-bold py-2.5 px-2 rounded-lg border border-rose-400 shadow whitespace-nowrap">
+                                🗑️ 刪除
+                            </button>
+                        </div>
+                    </div>
+                `;
             }).join('');
+        }
+
+        function openEditModal(index) {
+            const item = allRecords[index];
+            if (!item) return;
+            pendingEditIndex = index;
+            document.getElementById('editRecordTimeHint').innerText = `打卡時間：${item.time}`;
+            const inputEl = document.getElementById('editNameInput');
+            inputEl.value = item.desc;
+            document.getElementById('editModal').classList.remove('hidden');
+            setTimeout(() => {
+                inputEl.focus();
+                inputEl.select();
+            }, 50);
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+            pendingEditIndex = null;
+        }
+
+        function handleEditKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                saveEditedName();
+            } else if (event.key === 'Escape') {
+                closeEditModal();
+            }
+        }
+
+        function saveEditedName() {
+            if (pendingEditIndex === null || !allRecords[pendingEditIndex]) {
+                closeEditModal();
+                return;
+            }
+            const inputEl = document.getElementById('editNameInput');
+            const newDesc = inputEl.value.trim();
+            if (!newDesc) {
+                showModal("景點名稱不能空白喔！");
+                inputEl.focus();
+                return;
+            }
+
+            allRecords[pendingEditIndex].desc = newDesc;
+            saveData();
+            updateDropdownAndMap(true);
+            renderRecordList();
+            closeEditModal();
+            showModal("✅ 景點名稱已更新！");
         }
 
         function selectAndFocusMap(index) {
@@ -593,38 +1399,8 @@
             document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
-        function openEditModal(index) {
-            pendingEditIndex = index;
-            const input = document.getElementById('editDescInput');
-            input.value = allRecords[index].desc;
-            document.getElementById('editModal').classList.remove('hidden');
-            setTimeout(function() { input.focus(); }, 100);
-        }
-
-        function closeEditModal() {
-            document.getElementById('editModal').classList.add('hidden');
-            pendingEditIndex = null;
-        }
-
-        function saveEditRecord() {
-            if (pendingEditIndex === null || !allRecords[pendingEditIndex]) return;
-            const newDesc = document.getElementById('editDescInput').value.trim();
-            if (!newDesc) {
-                showModal("駐點名稱不能空白喔！");
-                return;
-            }
-            const currentSelected = parseInt(document.getElementById('locationSelect').value, 10);
-            allRecords[pendingEditIndex].desc = newDesc;
-            saveData();
-            updateDropdownAndMap(isNaN(currentSelected) ? pendingEditIndex : currentSelected);
-            renderRecordList();
-            closeEditModal();
-            showModal("✅ 駐點名稱已修改完成！");
-        }
-
         function confirmDeleteRecord(index) {
             pendingDeleteIndex = index;
-            document.getElementById('deleteTargetName').innerText = '「' + allRecords[index].desc + '」';
             document.getElementById('deleteModal').classList.remove('hidden');
         }
 
@@ -635,17 +1411,9 @@
 
         document.getElementById('confirmDeleteBtn').onclick = function() {
             if (pendingDeleteIndex !== null) {
-                const currentSelected = parseInt(document.getElementById('locationSelect').value, 10);
                 allRecords.splice(pendingDeleteIndex, 1);
                 saveData();
-
-                let nextIndex = 0;
-                if (!isNaN(currentSelected)) {
-                    nextIndex = pendingDeleteIndex < currentSelected
-                        ? currentSelected - 1
-                        : currentSelected;
-                }
-                updateDropdownAndMap(nextIndex);
+                updateDropdownAndMap();
                 renderRecordList();
                 showModal("🗑️ 該筆紀錄已刪除！");
             }
@@ -658,70 +1426,107 @@
                 return;
             }
 
-            let reportText = "📍【旅遊平安回報與足跡】\n";
-            const items = allRecords.slice(0, 5);
-            items.forEach(function(item, idx) {
-                reportText += (idx + 1) + ". " + item.desc + " (" + item.time + ")\n";
-                reportText += "   導航：https://www.google.com/maps/search/?api=1&query=" + item.lat + "," + item.lng + "\n";
+            const daysVal = document.getElementById('reportDaysSelect').value;
+            let filteredItems = allRecords;
+
+            if (daysVal !== 'all') {
+                const daysLimit = parseInt(daysVal, 10);
+                const nowTime = new Date().getTime();
+                const limitMillis = daysLimit * 24 * 60 * 60 * 1000;
+
+                filteredItems = allRecords.filter(item => {
+                    if (!item.timestamp) return true; 
+                    return (nowTime - item.timestamp) <= limitMillis;
+                });
+            }
+
+            if (filteredItems.length === 0) {
+                showModal(`所選的時間範圍（最近 ${daysVal} 天內）沒有任何打卡紀錄！`);
+                return;
+            }
+
+            let reportText = `📍【旅遊平安回報與足跡】(最近 ${daysVal === 'all' ? '所有' : daysVal + '天'} )\n`;
+            filteredItems.forEach((item, idx) => {
+                const tag = item.isRetro ? "[補登] " : "";
+                reportText += `${idx + 1}. ${tag}${item.desc} (${item.time})\n`;
+                reportText += `   導航：https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}\n`;
             });
             reportText += "家人們不用擔心，我目前平安順利！❤️";
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(reportText)
-                    .then(function() {
-                        showModal("📋 已成功複製報平安足跡文字！\n可以直接貼到 LINE 傳給家人！");
+                    .then(() => {
+                        showModal(`📋 已成功複製報平安足跡文字（共 ${filteredItems.length} 筆）！可以直接貼到 LINE 傳給家人！`);
                     })
-                    .catch(function() {
-                        fallbackCopyText(reportText);
+                    .catch(() => {
+                        fallbackCopyReportText(reportText, filteredItems.length);
                     });
             } else {
-                fallbackCopyText(reportText);
+                fallbackCopyReportText(reportText, filteredItems.length);
             }
         }
 
-        function fallbackCopyText(text) {
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-9999px";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
+        function fallbackCopyReportText(text, count) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.left = "-9999px";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
             try {
-                const ok = document.execCommand('copy');
+                const ok = document.execCommand("copy");
                 if (ok) {
-                    showModal("📋 已成功複製報平安足跡文字！\n可以直接貼到 LINE 傳給家人！");
+                    showModal(`📋 已成功複製報平安足跡文字（共 ${count} 筆）！可以直接貼到 LINE 傳給家人！`);
                 } else {
-                    showModal("⚠️ 瀏覽器限制自動複製，請改用「備份回憶資料」保存。");
+                    showModal("⚠️ 瀏覽器限制自動複製，建議改用「📤 備份回憶」匯出檔案保存。");
                 }
-            } catch (err) {
-                showModal("⚠️ 瀏覽器限制自動複製，請改用「備份回憶資料」保存。");
+            } catch (e) {
+                showModal("⚠️ 瀏覽器限制自動複製，建議改用「📤 備份回憶」匯出檔案保存。");
             }
-            document.body.removeChild(textArea);
+            document.body.removeChild(ta);
         }
 
-        function exportBackup() {
+        async function exportBackup() {
             if (allRecords.length === 0) {
                 showModal("目前沒有任何紀錄可以備份喔！");
                 return;
             }
-            const jsonStr = JSON.stringify(allRecords, null, 2);
-            const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+            const fileName = `travel_footprint_backup_${dateStr}.json`;
+            const jsonString = JSON.stringify(allRecords, null, 2);
+
+            try {
+                const file = new File([jsonString], fileName, { type: "application/json" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: '旅遊足跡備份資料',
+                        text: '請選擇「儲存到檔案 (iCloud)」或傳送到雲端保存'
+                    });
+                    return;
+                }
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                console.log("改用一般下載模式", err);
+            }
+
+            const blob = new Blob([jsonString], { type: "application/json;charset=utf-8" });
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement('a');
             anchor.href = url;
-            anchor.download = "travel_footprint_backup_" + new Date().toISOString().slice(0, 10) + ".json";
+            anchor.download = fileName;
             document.body.appendChild(anchor);
             anchor.click();
             anchor.remove();
-            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-            showModal("📤 備份檔案已成功下載！");
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showModal(`📤 備份檔案（${fileName}）已下載到手機的「下載」資料夾！`);
         }
 
         function triggerImport() {
-            const fileInput = document.getElementById('importFile');
-            fileInput.value = '';
-            fileInput.click();
+            document.getElementById('importFile').click();
         }
 
         function importBackup(event) {
@@ -732,71 +1537,61 @@
             reader.onload = function(e) {
                 try {
                     const parsed = JSON.parse(e.target.result);
-                    let imported = [];
-
+                    let rawList = [];
                     if (Array.isArray(parsed)) {
-                        imported = parsed;
+                        rawList = parsed;
                     } else if (parsed && typeof parsed === 'object') {
                         const latest = Array.isArray(parsed.latestRecords) ? parsed.latestRecords : [];
                         const history = Array.isArray(parsed.historyRecords) ? parsed.historyRecords : [];
-                        imported = latest.concat(history);
+                        rawList = [...latest, ...history];
                     }
 
-                    const validRecords = imported.filter(function(item) {
-                        return item &&
-                            typeof item.desc === 'string' &&
-                            typeof item.lat === 'number' && !isNaN(item.lat) &&
-                            typeof item.lng === 'number' && !isNaN(item.lng);
-                    }).map(function(item, i) {
-                        return {
+                    const cleaned = rawList
+                        .filter(item => item && typeof item.desc === 'string' && typeof item.lat === 'number' && !isNaN(item.lat) && typeof item.lng === 'number' && !isNaN(item.lng))
+                        .map((item, i) => ({
                             id: item.id || (Date.now() + i),
                             desc: item.desc,
                             lat: item.lat,
                             lng: item.lng,
-                            time: item.time || "未知時間"
-                        };
-                    });
+                            time: item.time || "未知時間",
+                            timestamp: typeof item.timestamp === 'number' ? item.timestamp : (Date.now() - i * 1000),
+                            isRetro: Boolean(item.isRetro)
+                        }));
 
-                    if (validRecords.length === 0) {
-                        showModal("⚠️ 備份檔案中找不到有效的打卡座標紀錄！");
+                    if (cleaned.length === 0) {
+                        showModal("⚠️ 備份檔案中找不到有效的打卡足跡紀錄！");
                         return;
                     }
 
-                    allRecords = validRecords;
+                    allRecords = cleaned;
+                    allRecords.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
                     saveData();
-                    updateDropdownAndMap(0);
+                    updateDropdownAndMap();
                     renderRecordList();
-                    showModal("📥 備份資料還原成功！\n共載入 " + validRecords.length + " 筆足跡紀錄。");
+                    showModal(`📥 備份資料還原成功！（共 ${cleaned.length} 筆）`);
                 } catch (err) {
-                    console.error(err);
-                    showModal("❌ 解析備份檔案失敗，請確認檔案格式是否為正確的 JSON 備份檔！");
-                } finally {
-                    event.target.value = '';
+                    showModal("❌ 解析備份檔案失敗！");
                 }
             };
             reader.readAsText(file);
+            event.target.value = '';
         }
 
         function calculateDistance(lat1, lon1, lat2, lon2) {
             const R = 6371;
             const dLat = deg2rad(lat2 - lat1);
             const dLon = deg2rad(lon2 - lon1);
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
                       Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
-                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
             return R * c;
         }
 
-        function deg2rad(deg) { return deg * (Math.PI / 180); }
+        function deg2rad(deg) { return deg * (Math.PI/180); }
 
         function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
         function toggleHistoryWarehouse() {
@@ -810,7 +1605,7 @@
                 toggleText.innerText = '[ 展開 🔽 ]';
             }
             if (map) {
-                setTimeout(function() { map.invalidateSize(); }, 100);
+                setTimeout(() => { map.invalidateSize(); }, 120);
             }
         }
     </script>
