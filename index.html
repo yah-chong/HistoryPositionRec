@@ -621,9 +621,6 @@
                 retroBtn.className = "bg-amber-600 text-white text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-amber-300 shadow transition-all";
                 liveBtn.className = "bg-slate-800 hover:bg-slate-700 text-slate-300 text-lg sm:text-xl font-black py-3 px-3 rounded-xl border-2 border-transparent transition-all";
             }
-            if (map) {
-                setTimeout(() => { map.invalidateSize(); }, 120);
-            }
         }
 
         function setDefaultRetroDateTime() {
@@ -782,6 +779,7 @@
             }
         }
 
+        // 第一層：Photon 輕量免費地標秒搜（幾乎不逾時，抓重要景點、車站、建築、知名店家）
         async function fetchPhotonNearby(lat, lng, maxDistMeters = 500) {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 3800);
@@ -802,6 +800,7 @@
                     const name = (props.name || "").trim();
                     if (!name) continue;
 
+                    // 過濾純街道或純行政區，保留景點、車站、商家、建築等重要地點
                     const osmKey = props.osm_key || "";
                     const osmVal = props.osm_value || "";
                     const type = props.type || "";
@@ -830,6 +829,7 @@
             }
         }
 
+        // 第二層：Overpass 精簡重要景點／商家查詢（只抓重點類別，避免逾時與雜項）
         async function fetchOverpassFocused(radiusMeters, lat, lng) {
             const endpoints = [
                 { name: "Overpass DE", url: "https://overpass-api.de/api/interpreter" },
@@ -837,6 +837,7 @@
                 { name: "Overpass VK", url: "https://maps.mail.ru/osm/tools/overpass/api/interpreter" }
             ];
 
+            // 僅篩選重要旅遊類別：景點、古蹟、公園、車站、餐廳/咖啡/寺廟、主要商店
             const query = `[out:json][timeout:5];(nwr(around:${radiusMeters},${lat},${lng})["name"]["tourism"];nwr(around:${radiusMeters},${lat},${lng})["name"]["historic"];nwr(around:${radiusMeters},${lat},${lng})["name"]["railway"~"station|halt|tram_stop|subway_entrance"];nwr(around:${radiusMeters},${lat},${lng})["name"]["amenity"~"restaurant|cafe|fast_food|food_court|place_of_worship|marketplace|ferry_terminal"];nwr(around:${radiusMeters},${lat},${lng})["name"]["shop"~"supermarket|convenience|bakery|souvenir|gift|mall|department_store|tea|coffee"];nwr(around:${radiusMeters},${lat},${lng})["name"]["leisure"~"park|garden|nature_reserve"];);out center 30;`;
 
             for (const ep of endpoints) {
@@ -885,6 +886,7 @@
             return { items: [], sourceName: "Overpass", ok: false };
         }
 
+        // 第三層保底：Nominatim 逆查地名
         async function fetchNominatimFallback(lat, lng) {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 4000);
@@ -920,6 +922,7 @@
             return Array.from(mapByName.values()).sort((a, b) => a.dist - b.dist).slice(0, 25);
         }
 
+        // 混合雙引擎搜尋：預設先用 Photon 秒抓重要地標；不足或使用者點擊深度補抓時，再呼叫精簡 Overpass
         async function searchNearbyHybrid(radiusMeters = 300, forceDeepOverpass = false, givenLat, givenLng) {
             const lat = (typeof givenLat === 'number') ? givenLat : parseFloat(document.getElementById('retroLat').value);
             const lng = (typeof givenLng === 'number') ? givenLng : parseFloat(document.getElementById('retroLng').value);
@@ -943,6 +946,7 @@
 
             statusEl.innerHTML = `<span class="animate-spin-custom">⚡</span> 正在秒搜（${lat.toFixed(5)}, ${lng.toFixed(5)}）附近重要景點與地標...`;
 
+            // 1. 先執行 Photon 秒搜
             const photonItems = await fetchPhotonNearby(lat, lng, Math.max(radiusMeters, 450));
             if (token !== poiSearchToken) return;
 
@@ -950,6 +954,7 @@
             let usedSources = photonItems.length > 0 ? ["Photon 秒搜"] : [];
             let overpassTimedOut = false;
 
+            // 2. 若使用者點了深度補抓/擴大範圍，或 Photon 抓到少於 3 筆，自動補呼叫精簡 Overpass
             if (forceDeepOverpass || combined.length < 3) {
                 statusEl.innerHTML = `<span class="animate-spin-custom">🔍</span> ${combined.length > 0 ? `已先抓到 ${combined.length} 筆地標，` : ""}正補抓 ${radiusMeters}m 內重要景點與店家...`;
                 const ovRes = await fetchOverpassFocused(radiusMeters, lat, lng);
@@ -963,6 +968,7 @@
                 }
             }
 
+            // 3. 若雙引擎仍無結果，用 Nominatim 抓道路/區域地名保底
             if (combined.length === 0) {
                 const reverseName = await fetchNominatimFallback(lat, lng);
                 if (token !== poiSearchToken) return;
@@ -993,6 +999,7 @@
                 return;
             }
 
+            // 渲染精選重要景點與店家下拉選單
             selectEl.innerHTML = '';
             const defaultOpt = document.createElement('option');
             defaultOpt.value = "";
@@ -1040,15 +1047,8 @@
                 return;
             }
 
-            let match = raw.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/);
-            if (!match) {
-                const d3 = raw.match(/!3d(-?\d{1,3}\.\d+)/);
-                const d4 = raw.match(/!4d(-?\d{1,3}\.\d+)/);
-                if (d3 && d4) match = [null, d3[1], d4[1]];
-            }
-            if (!match) {
-                match = raw.match(/(-?\d{1,3}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/);
-            }
+            const regex = /(-?\d{1,3}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/;
+            const match = raw.match(regex);
 
             if (match) {
                 const lat = Number(parseFloat(match[1]).toFixed(6));
@@ -1326,7 +1326,7 @@
                     <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2 shadow">
                         <div class="flex justify-between items-start gap-2">
                             <h3 class="text-lg font-bold text-amber-300">📌 ${escapeHtml(item.desc)}${retroBadge}</h3>
-                            <span class="text-xs bg-slate-900 text-cyan-300 px-2 py-1 rounded-lg border border-cyan-800 whitespace-nowrap">${escapeHtml(item.time)}</span>
+                            <span class="text-xs bg-slate-900 text-cyan-300 px-2 py-1 rounded-lg border border-cyan-800 whitespace-nowrap">${item.time}</span>
                         </div>
                         <div class="grid grid-cols-3 gap-2 pt-1">
                             <button onclick="selectAndFocusMap(${index})" class="bg-cyan-600 hover:bg-cyan-500 text-white text-sm sm:text-base font-bold py-2.5 px-2 rounded-lg text-center border border-cyan-400 shadow whitespace-nowrap">
@@ -1454,37 +1454,10 @@
             reportText += "家人們不用擔心，我目前平安順利！❤️";
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(reportText)
-                    .then(() => {
-                        showModal(`📋 已成功複製報平安足跡文字（共 ${filteredItems.length} 筆）！可以直接貼到 LINE 傳給家人！`);
-                    })
-                    .catch(() => {
-                        fallbackCopyReportText(reportText, filteredItems.length);
-                    });
-            } else {
-                fallbackCopyReportText(reportText, filteredItems.length);
+                navigator.clipboard.writeText(reportText).then(() => {
+                    showModal(`📋 已成功複製報平安足跡文字（共 ${filteredItems.length} 筆）！可以直接貼到 LINE 傳給家人！`);
+                });
             }
-        }
-
-        function fallbackCopyReportText(text, count) {
-            const ta = document.createElement("textarea");
-            ta.value = text;
-            ta.style.position = "fixed";
-            ta.style.left = "-9999px";
-            document.body.appendChild(ta);
-            ta.focus();
-            ta.select();
-            try {
-                const ok = document.execCommand("copy");
-                if (ok) {
-                    showModal(`📋 已成功複製報平安足跡文字（共 ${count} 筆）！可以直接貼到 LINE 傳給家人！`);
-                } else {
-                    showModal("⚠️ 瀏覽器限制自動複製，建議改用「📤 備份回憶」匯出檔案保存。");
-                }
-            } catch (e) {
-                showModal("⚠️ 瀏覽器限制自動複製，建議改用「📤 備份回憶」匯出檔案保存。");
-            }
-            document.body.removeChild(ta);
         }
 
         async function exportBackup() {
@@ -1537,38 +1510,16 @@
             reader.onload = function(e) {
                 try {
                     const parsed = JSON.parse(e.target.result);
-                    let rawList = [];
                     if (Array.isArray(parsed)) {
-                        rawList = parsed;
-                    } else if (parsed && typeof parsed === 'object') {
-                        const latest = Array.isArray(parsed.latestRecords) ? parsed.latestRecords : [];
-                        const history = Array.isArray(parsed.historyRecords) ? parsed.historyRecords : [];
-                        rawList = [...latest, ...history];
+                        allRecords = parsed;
+                    } else if (parsed.latestRecords) {
+                        allRecords = [...parsed.latestRecords, ...parsed.historyRecords];
                     }
-
-                    const cleaned = rawList
-                        .filter(item => item && typeof item.desc === 'string' && typeof item.lat === 'number' && !isNaN(item.lat) && typeof item.lng === 'number' && !isNaN(item.lng))
-                        .map((item, i) => ({
-                            id: item.id || (Date.now() + i),
-                            desc: item.desc,
-                            lat: item.lat,
-                            lng: item.lng,
-                            time: item.time || "未知時間",
-                            timestamp: typeof item.timestamp === 'number' ? item.timestamp : (Date.now() - i * 1000),
-                            isRetro: Boolean(item.isRetro)
-                        }));
-
-                    if (cleaned.length === 0) {
-                        showModal("⚠️ 備份檔案中找不到有效的打卡足跡紀錄！");
-                        return;
-                    }
-
-                    allRecords = cleaned;
                     allRecords.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
                     saveData();
                     updateDropdownAndMap();
                     renderRecordList();
-                    showModal(`📥 備份資料還原成功！（共 ${cleaned.length} 筆）`);
+                    showModal("📥 備份資料還原成功！");
                 } catch (err) {
                     showModal("❌ 解析備份檔案失敗！");
                 }
@@ -1591,7 +1542,7 @@
         function deg2rad(deg) { return deg * (Math.PI/180); }
 
         function escapeHtml(str) {
-            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
         function toggleHistoryWarehouse() {
@@ -1603,9 +1554,6 @@
             } else {
                 container.classList.add('hidden');
                 toggleText.innerText = '[ 展開 🔽 ]';
-            }
-            if (map) {
-                setTimeout(() => { map.invalidateSize(); }, 120);
             }
         }
     </script>
